@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace StudioManagement.DTOs;
 
+// Oturum ekleme veya güncelleme isteğini ve programa gönderilen yanıtları tanımlar.
 public record TodaySessionDto(
     int Id,
     string Time,

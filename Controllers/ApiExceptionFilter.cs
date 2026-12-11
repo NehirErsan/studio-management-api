@@ -5,6 +5,7 @@ using Npgsql;
 
 namespace StudioManagement.Controllers;
 
+// Geçersiz giriş, bulunamayan kayıt ve veritabanı hatasını farklı HTTP durumlarıyla döndürür.
 public class ApiExceptionFilter : IExceptionFilter
 {
     public void OnException(ExceptionContext context)
@@ -16,6 +17,7 @@ public class ApiExceptionFilter : IExceptionFilter
             NpgsqlException => StatusCodes.Status503ServiceUnavailable,
             _ => 0
         };
+        // Tanınmayan hataları burada değiştirmeyiz; ASP.NET Core kendi hata akışını işletir.
         if (status == 0) return;
         context.Result = new ObjectResult(new ProblemDetails
         {

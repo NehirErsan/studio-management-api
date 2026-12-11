@@ -1,3 +1,4 @@
+# Önce SDK ile projeyi derler, sonra yayın çıktısını daha küçük çalışma imajına kopyalar.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY StudioManagement.csproj packages.lock.json ./

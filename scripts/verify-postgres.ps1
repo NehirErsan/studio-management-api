@@ -1,4 +1,5 @@
 param([int]$DatabasePort = 55439, [int]$ApiPort = 5053)
+# Geçici PostgreSQL ile, API yeniden başlatıldığında kayıtların kalıp kalmadığını kontrol eder.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $container = 'studio-pg-test-' + [Guid]::NewGuid().ToString('N').Substring(0, 10)
@@ -32,7 +33,7 @@ function Start-TestApi {
     $script:stderr = $script:apiProcess.StandardError.ReadToEndAsync()
     for ($i = 0; $i -lt 40; $i++) {
         if ($script:apiProcess.HasExited) { throw "Test API exited: $($script:stderr.GetAwaiter().GetResult())" }
-        try { $null = Invoke-RestMethod "$baseUrl/api/dashboard/summary"; return } catch { Start-Sleep -Milliseconds 250 }
+        try { $null = Invoke-RestMethod "$baseUrl/api/dashboard/getDashboardSummary"; return } catch { Start-Sleep -Milliseconds 250 }
     }
     throw 'Postgres test API did not become ready'
 }
@@ -59,13 +60,13 @@ try {
     & (Join-Path $PSScriptRoot 'verify-api.ps1') -BaseUrl $baseUrl
     Stop-TestApi
     Start-TestApi
-    $member = Invoke-RestMethod "$baseUrl/api/members/13"
-    $fee = Invoke-RestMethod "$baseUrl/api/members/13/monthly-fee"
-    $session = Invoke-RestMethod "$baseUrl/api/sessions/5"
+    $member = Invoke-RestMethod "$baseUrl/api/members/getMemberById/13"
+    $fee = Invoke-RestMethod "$baseUrl/api/members/getMemberMonthlyFee/13"
+    $session = Invoke-RestMethod "$baseUrl/api/sessions/getSessionById/5"
     if ($member.name -ne 'Guncel Uye' -or $fee.monthlyFee -ne 2500 -or $session.time -ne '11.45') { throw 'Restart persistence failed' }
     Write-Output 'PASS: Member, monthly fee and session persisted across API restart.'
     DockerCheck @('exec',$container,'psql','-U','postgres','-d','studio_test','-v','ON_ERROR_STOP=1','-f','/tmp/02_seed.sql')
-    if ((Invoke-RestMethod "$baseUrl/api/members/13").name -ne 'Guncel Uye' -or (Invoke-RestMethod "$baseUrl/api/dashboard/summary").members -ne 13) { throw 'Seed rerun overwrote data' }
+    if ((Invoke-RestMethod "$baseUrl/api/members/getMemberById/13").name -ne 'Guncel Uye' -or (Invoke-RestMethod "$baseUrl/api/dashboard/getDashboardSummary").members -ne 13) { throw 'Seed rerun overwrote data' }
     Write-Output 'PASS: Seed rerun preserved existing data.'
     $securitySql = @'
 DO $$

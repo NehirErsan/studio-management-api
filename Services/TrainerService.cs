@@ -3,25 +3,12 @@ using StudioManagement.Repositories;
 
 namespace StudioManagement.Services;
 
-public class CatalogService(IStudioRepository repository)
+// Eğitmen listesini ve saatlik ücret bilgisini yönetir.
+public class TrainerService(IStudioRepository repository)
 {
-    public IReadOnlyList<LookupDto> GetRooms()
-    {
-        return repository.GetRooms()
-            .Select(x => new LookupDto(x.Id, x.Name))
-            .ToArray();
-    }
-
     public IReadOnlyList<LookupDto> GetTrainers()
     {
         return repository.GetTrainers()
-            .Select(x => new LookupDto(x.Id, x.Name))
-            .ToArray();
-    }
-
-    public IReadOnlyList<LookupDto> GetLessonTypes()
-    {
-        return repository.GetLessonTypes()
             .Select(x => new LookupDto(x.Id, x.Name))
             .ToArray();
     }

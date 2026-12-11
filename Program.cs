@@ -1,3 +1,4 @@
+// API başlarken depolamayı, servisleri, tarayıcı erişimini ve HTTP yollarını ayarlar.
 using Microsoft.AspNetCore.Mvc;
 using StudioManagement.Controllers;
 using StudioManagement.Repositories;
@@ -39,6 +40,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddSingleton<StudioClock>();
+// Memory geçicidir ve uygulama yeniden başlayınca sıfırlanır; Postgres veriyi kalıcı saklar.
 if (provider == "Memory")
 {
     builder.Services.AddSingleton<IStudioRepository>(services =>
@@ -69,9 +71,13 @@ else
     }
 }
 builder.Services.AddScoped<DashboardService>();
-builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<RoomService>();
+builder.Services.AddScoped<LessonTypeService>();
+builder.Services.AddScoped<TrainerService>();
 builder.Services.AddScoped<MemberService>();
+builder.Services.AddScoped<MemberLessonService>();
+builder.Services.AddScoped<MembershipFeeService>();
 
 var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("React", policy =>
@@ -96,8 +102,8 @@ if (publicDemo)
     app.Use(async (context, next) =>
     {
         var path = context.Request.Path.Value?.TrimEnd('/');
-        var allowedPath = string.Equals(path, "/api/dashboard/summary", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(path, "/api/sessions/today", StringComparison.OrdinalIgnoreCase);
+        var allowedPath = string.Equals(path, "/api/dashboard/getDashboardSummary", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(path, "/api/sessions/getTodaySessions", StringComparison.OrdinalIgnoreCase);
         var allowedMethod = HttpMethods.IsGet(context.Request.Method)
             || (HttpMethods.IsOptions(context.Request.Method)
                 && context.Request.Headers.AccessControlRequestMethod == "GET");

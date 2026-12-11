@@ -1,3 +1,4 @@
+-- İlk ekranda görülebilecek ders, salon, eğitmen ve üye örneklerini ekler.
 -- Yalnızca sentetik örnek veri. SQL Editor'da yönetici olarak, 01_schema.sql sonrası çalıştırın.
 -- Tekrar çalıştırmak mevcut kayıtları güncellemez/silmez ve tarihlerini kaydırmaz.
 BEGIN;

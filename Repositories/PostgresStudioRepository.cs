@@ -3,6 +3,7 @@ using StudioManagement.Models;
 
 namespace StudioManagement.Repositories;
 
+// Kayıtları kalıcı saklamak için aynı veri işlemlerini PostgreSQL’de yürütür.
 // Aynı sözleşme ve modeller: Controller / Service / DTO katmanları değişmez.
 public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepository
 {
@@ -20,6 +21,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         command.ExecuteNonQuery();
     }
 
+    // Salon, eğitmen ve ders türü
     public IReadOnlyList<Room> GetRooms() => Query("SELECT id, name FROM studio.rooms ORDER BY id",
         row => new Room(row.GetInt32(0), row.GetString(1)));
     public IReadOnlyList<Trainer> GetTrainers() => Query("SELECT id, name, hourly_fee FROM studio.trainers ORDER BY id", ReadTrainer);
@@ -30,6 +32,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public IReadOnlyList<LessonType> GetLessonTypes() => Query("SELECT id, name FROM studio.lesson_types ORDER BY id",
         row => new LessonType(row.GetInt32(0), row.GetString(1)));
 
+    // Ders programı
     public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null)
     {
         var sql = "SELECT id, session_date, start_time, lesson_type_id, room_id, trainer_id FROM studio.sessions WHERE true";
@@ -54,6 +57,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         """, ("date", session.Date), ("time", session.Time), ("lesson", session.LessonTypeId),
         ("room", session.RoomId), ("trainer", session.TrainerId), ("id", session.Id));
 
+    // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() => Query("SELECT id, name, monthly_fee FROM studio.members ORDER BY id", ReadMember);
     public Member? GetMember(int id) => Query("SELECT id, name, monthly_fee FROM studio.members WHERE id = @id",
         ReadMember, ("id", id)).SingleOrDefault();
@@ -66,6 +70,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public void UpdateMonthlyFee(int id, decimal amount) => Update("UPDATE studio.members SET monthly_fee = @amount WHERE id = @id",
         ("amount", amount), ("id", id));
 
+    // Üye ders kayıtları
     public IReadOnlyList<Enrollment> GetEnrollments(int memberId) => Query("""
         SELECT member_id, lesson_type_id FROM studio.enrollments WHERE member_id = @id ORDER BY lesson_type_id
         """, row => new Enrollment(row.GetInt32(0), row.GetInt32(1)), ("id", memberId));
@@ -91,6 +96,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         transaction.Commit();
     }
 
+    // Aylık ödeme kayıtları
     public MembershipDue? GetDue(int memberId, string period) => Query("""
         SELECT member_id, period, amount, is_paid FROM studio.membership_dues
         WHERE member_id = @id AND period = @period

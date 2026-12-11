@@ -4,6 +4,7 @@ using StudioManagement.Services;
 
 namespace StudioManagement.Repositories;
 
+// Veritabanı olmadan çalışabilmek için örnek kayıtları uygulama belleğinde tutar.
 public class MockStudioRepository : IStudioRepository
 {
     private readonly object gate = new();
@@ -39,6 +40,8 @@ public class MockStudioRepository : IStudioRepository
     }
 
     // Kopya listeler ve değiştirilemez record'lar, verinin dışarıdan değiştirilmesini önler.
+
+    // Salon, eğitmen ve ders türü
     public IReadOnlyList<Room> GetRooms() => rooms.ToArray();
     public IReadOnlyList<LessonType> GetLessonTypes() => lessonTypes.ToArray();
     public IReadOnlyList<Trainer> GetTrainers() { lock (gate) return trainers.ToArray(); }
@@ -47,6 +50,8 @@ public class MockStudioRepository : IStudioRepository
     {
         lock (gate) trainers[trainers.FindIndex(x => x.Id == trainer.Id)] = trainer;
     }
+
+    // Ders programı
     public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null)
     {
         lock (gate) return sessions.Select(x => dailyDemoDates
@@ -68,6 +73,8 @@ public class MockStudioRepository : IStudioRepository
     {
         lock (gate) sessions[sessions.FindIndex(x => x.Id == session.Id)] = session;
     }
+
+    // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() { lock (gate) return members.ToArray(); }
     public Member? GetMember(int id) { lock (gate) return members.Find(x => x.Id == id); }
     public Member AddMember(string name)
@@ -95,6 +102,8 @@ public class MockStudioRepository : IStudioRepository
             members[index] = members[index] with { MonthlyFee = amount };
         }
     }
+
+    // Üye ders kayıtları
     public IReadOnlyList<Enrollment> GetEnrollments(int memberId)
     {
         lock (gate) return enrollments.Where(x => x.MemberId == memberId).ToArray();
@@ -107,6 +116,8 @@ public class MockStudioRepository : IStudioRepository
             enrollments.AddRange(lessonTypeIds.Select(id => new Enrollment(memberId, id)));
         }
     }
+
+    // Aylık ödeme kayıtları
     public MembershipDue? GetDue(int memberId, string period)
     {
         lock (gate) return dues.Find(x => x.MemberId == memberId && x.Period == period);

@@ -4,11 +4,12 @@ using StudioManagement.Services;
 
 namespace StudioManagement.Controllers;
 
+// Salon seçimi için kullanılabilecek salonları listeler.
 [ApiController]
 [Route("api/rooms")]
-public class RoomsController(CatalogService service) : ControllerBase
+public class RoomsController(RoomService service) : ControllerBase
 {
-    [HttpGet]
+    [HttpGet("getRooms")]
     public ActionResult<IReadOnlyList<LookupDto>> GetRooms()
     {
         return Ok(service.GetRooms());

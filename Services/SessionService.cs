@@ -6,6 +6,7 @@ using StudioManagement.Repositories;
 
 namespace StudioManagement.Services;
 
+// Programı filtreler, yeni oturumun tarihini ve ilişkili kayıtlarını doğrular.
 public class SessionService(IStudioRepository repository, StudioClock clock)
 {
     public IReadOnlyList<TodaySessionDto> GetToday()
@@ -59,6 +60,7 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
 
     private SessionDto ToDto(Session session)
     {
+        // Oturum kimliklerle saklanır; ekranda ders, salon ve eğitmen adları da gerekir.
         var lesson = repository.GetLessonTypes().Single(x => x.Id == session.LessonTypeId);
         var room = repository.GetRooms().Single(x => x.Id == session.RoomId);
         var trainer = repository.GetTrainer(session.TrainerId)!;

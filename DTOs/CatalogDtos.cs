@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace StudioManagement.DTOs;
 
+// Seçim listeleriyle eğitmen ücreti için API’nin aldığı ve gönderdiği alanları tanımlar.
 public record LookupDto(int Id, string Name);
 public record TrainerFeeDto(int TrainerId, decimal HourlyFee, string Currency);
 
