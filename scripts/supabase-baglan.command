@@ -5,10 +5,14 @@ cd "$(dirname "$0")/.." || exit 1
 DOTNET=$(command -v dotnet || ls /usr/local/share/dotnet/dotnet $HOME/.dotnet/dotnet 2>/dev/null | head -1)
 REF=gpfadfymkugwduamoblo
 echo "=== Studio Management · Supabase bağlantısı ==="
-echo "Supabase > Connect > Session pooler ekranındaki host değerini yapıştırın"
-echo "(örnek: aws-0-eu-central-1.pooler.supabase.com) ve Enter'a basın:"
-read HOST
-read "PORT?Port [Enter = 5432]: "; PORT=${PORT:-5432}
+echo "Supabase > Connect > Session pooler bölümündeki bağlantı satırını (postgresql://... ile başlayan)"
+echo "olduğu gibi yapıştırın ve Enter'a basın. Sadece host'u da yapıştırabilirsiniz:"
+read RAW
+# Tam satır yapıştırıldıysa '@' ile ':' arasındaki host kısmını ayıklar.
+HOST=${RAW#*@}; HOST=${HOST%%:*}; HOST=${HOST%%/*}; HOST=${HOST// /}
+if [[ "$RAW" == *"@"*":"* ]]; then P=${RAW##*@*:}; P=${P%%/*}; [[ "$P" == <-> ]] && DEFAULT_PORT=$P; fi
+echo "Host: $HOST"
+PORT=${DEFAULT_PORT:-5432}; echo "Port: $PORT"
 echo "SQL Editor'da studio_backend için belirlediğiniz parolayı yazın (yazarken görünmez), Enter'a basın:"
 read -s PASS; echo
 "$DOTNET" user-secrets set "ConnectionStrings:StudioDatabase" \
