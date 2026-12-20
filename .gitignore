@@ -14,3 +14,4 @@ artifacts/
 run-check.command
 api-log.txt
 .DS_Store
+github-gonder.command
