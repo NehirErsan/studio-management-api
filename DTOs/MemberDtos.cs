@@ -14,13 +14,15 @@ public record MonthlyFeeDto(
     decimal MonthlyFee,
     string Currency);
 
+// PaidAt alanı EKLENDİ: ödemenin alındığı an (ödenmediyse null).
 public record MembershipDueDto(
     int MemberId,
     string Period,
     decimal Amount,
     bool IsPaid,
     bool IsRecorded,
-    string Currency);
+    string Currency,
+    DateTimeOffset? PaidAt = null);
 
 public class MemberRequest
 {
