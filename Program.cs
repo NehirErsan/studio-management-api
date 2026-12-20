@@ -37,7 +37,12 @@ builder.Services.AddControllers(options => options.Filters.Add<ApiExceptionFilte
             });
     });
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    // (EKLENDİ) Controller'lardaki /// <summary> açıklamaları Swagger'da her endpoint'in altında görünür.
+    var xmlPath = Path.Combine(AppContext.BaseDirectory, "StudioManagement.xml");
+    if (File.Exists(xmlPath)) options.IncludeXmlComments(xmlPath);
+});
 
 builder.Services.AddSingleton<StudioClock>();
 // Memory geçicidir ve uygulama yeniden başlayınca sıfırlanır; Postgres veriyi kalıcı saklar.
@@ -78,10 +83,12 @@ builder.Services.AddScoped<TrainerService>();
 builder.Services.AddScoped<MemberService>();
 builder.Services.AddScoped<MemberLessonService>();
 builder.Services.AddScoped<MembershipFeeService>();
+builder.Services.AddScoped<ReportService>();   // EKLENDİ: raporlar
 
 var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("React", policy =>
-    policy.WithOrigins(origins).WithMethods("GET", "POST", "PUT").WithHeaders("Content-Type")));
+    // DEĞİŞTİ: silme (DELETE) ve aidat durumu (PATCH) istekleri için izin eklendi.
+    policy.WithOrigins(origins).WithMethods("GET", "POST", "PUT", "PATCH", "DELETE").WithHeaders("Content-Type")));
 
 var app = builder.Build();
 if (provider == "Postgres")
