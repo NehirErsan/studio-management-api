@@ -8,3 +8,8 @@ obj/
 .env*
 appsettings.Local.json
 artifacts/
+
+# yerel kontrol çıktıları
+.claude-*
+run-check.command
+api-log.txt
