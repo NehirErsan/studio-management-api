@@ -10,6 +10,7 @@ public record TodaySessionDto(
     string Room,
     string Trainer);
 
+// Capacity ve BookedCount alanları EKLENDİ: tabloda "3 / 10" doluluk bilgisi gösterilir.
 public record SessionDto(
     int Id,
     DateOnly Date,
@@ -19,7 +20,16 @@ public record SessionDto(
     int RoomId,
     string Room,
     int TrainerId,
-    string Trainer);
+    string Trainer,
+    int Capacity,
+    int BookedCount);
+
+// (EKLENDİ) Oturuma kayıtlı üyeler.
+public record SessionMembersDto(
+    int SessionId,
+    int Capacity,
+    int BookedCount,
+    IReadOnlyList<MemberDto> Members);
 
 public class SessionRequest
 {
@@ -36,4 +46,15 @@ public class SessionRequest
     public int RoomId { get; set; }
     [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir eğitmen kimliği girin.")]
     public int TrainerId { get; set; }
+
+    // (EKLENDİ) Gönderilmezse 10 kabul edilir.
+    [Range(1, 100, ErrorMessage = "Kapasite 1 ile 100 arasında olmalıdır.")]
+    public int Capacity { get; set; } = 10;
+}
+
+// (EKLENDİ) Oturuma üye ekleme gövdesi: {"memberId":3}
+public class SessionMemberRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçerli bir üye seçin.")]
+    public int MemberId { get; set; }
 }
