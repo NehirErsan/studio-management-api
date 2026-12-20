@@ -10,10 +10,13 @@ PORT=5432
 echo "=== Studio Management · Supabase bağlantısı ==="
 echo "Proje: $REF   Sunucu: $HOST:$PORT"
 echo
-echo "Supabase SQL Editor'da studio_backend için belirlediğiniz parolayı yazın."
-echo "(Yazarken ekranda hiçbir şey görünmez, bu normal.) Sonra Enter'a basın:"
-read -s PASS; echo
-if [ -z "$PASS" ]; then echo "❌ Parola boş olamaz."; exit 1; fi
+PASS=""
+while [ -z "$PASS" ]; do
+  echo "👉 Supabase SQL Editor'da studio_backend için belirlediğiniz parolayı yazın."
+  echo "   (Yazarken ekranda hiçbir şey görünmez, bu normal.) Sonra Enter'a basın:"
+  read -s PASS; echo
+  [ -z "$PASS" ] && echo "⚠️  Parola boş geldi. Pencereye bir kez tıklayıp tekrar deneyin." && echo
+done
 "$DOTNET" user-secrets set "ConnectionStrings:StudioDatabase" \
   "Host=$HOST;Port=$PORT;Database=postgres;Username=studio_backend.$REF;Password=$PASS;SSL Mode=Require;Timeout=15" >/dev/null \
   && echo "✅ Bağlantı kaydedildi." || { echo "❌ Kaydedilemedi."; exit 1; }
