@@ -111,33 +111,39 @@ API: http://localhost:5050 · Swagger: http://localhost:5050/swagger
 
 ### Supabase (kalıcı veri) bağlantısı
 
-1. Supabase → proje → **SQL Editor**'da sırayla çalıştırın:
-   `database/01_schema.sql` → `database/02_seed.sql` → `database/03_features.sql`
-   (01: `studio` şeması, 7 tablo, ilişkiler, RLS ve `studio_backend` rolü; 03: oturum kayıtları, kapasite, ödeme tarihi, indeksler, yetkiler.)
-2. Backend rolüne parola verin (yalnızca SQL Editor'da, dosyaya yazmayın):
-   `ALTER ROLE studio_backend PASSWORD '<güçlü-parola>';`
-3. **Connect** panelinden *Session pooler* host ve portunu alın. Kullanıcı adı `studio_backend.<project-ref>` biçimindedir.
-4. Bağlantı dizesini yalnızca **user-secrets**'a yazın (repoya girmez):
-   ```sh
-   dotnet user-secrets set "ConnectionStrings:StudioDatabase" "Host=<pooler-host>;Port=5432;Database=postgres;Username=studio_backend.<project-ref>;Password=<parola>;SSL Mode=Require;Timeout=15"
-   ```
-5. Postgres moduyla başlatın:
-   ```sh
-   Storage__Provider=Postgres dotnet run --launch-profile http        # Mac
-   $env:Storage__Provider="Postgres"; dotnet run --launch-profile http # Windows PowerShell
-   ```
-   Bağlantı veya şema eksikse API anlaşılır hata ile durur; sessizce Memory'ye dönmez.
+Bu teslimde API, Supabase projesindeki `studio` şemasına bağlıdır (8 tablo: `rooms`, `trainers`, `lesson_types`, `sessions`, `members`, `enrollments`, `membership_dues`, `session_bookings`).
 
-> Supabase'in *publishable / anon* anahtarı bu projede **kullanılmaz**: React veritabanına doğrudan bağlanmaz ve `studio` şeması Data API'ye açılmaz. Backend, en az yetkili `studio_backend` rolüyle doğrudan PostgreSQL'e bağlanır.
+**1. Tabloları kurun** — Supabase → **SQL Editor** → yeni sorgu:
+- Boş proje: `database/00_tek_seferde_kurulum.sql` dosyasının tamamını yapıştırıp **Run** (01 + 02 + 03 birleşimi).
+- `studio` şeması zaten varsa: `database/00_mevcut_sema_guncelleme.sql` (tekrar çalıştırılabilir, veri silmez).
+- Ayrı ayrı çalıştırmak isterseniz sıra: `01_schema.sql` → `02_seed.sql` → `03_features.sql`.
+
+**2. Backend rolüne parola verin** (yalnızca SQL Editor'da; dosyaya yazmayın):
+```sql
+ALTER ROLE studio_backend PASSWORD '<güçlü-parola>';
+```
+
+**3. Bağlantıyı kaydedip API'yi başlatın** — Mac'te Finder'dan `scripts/supabase-baglan.command` dosyasına çift tıklayın ve parolayı girin. Betik bağlantıyı **user-secrets**'a yazar (repoya girmez) ve API'yi Postgres modunda açar. Betikteki `REF` ve `HOST` satırları Supabase → **Connect → Session pooler** bilgileridir; başka projede bu iki satırı değiştirin.
+
+Elle kurmak isterseniz (Windows dahil):
+```sh
+dotnet user-secrets set "ConnectionStrings:StudioDatabase" "Host=<pooler-host>;Port=5432;Database=postgres;Username=studio_backend.<project-ref>;Password=<parola>;SSL Mode=Require;Timeout=15"
+Storage__Provider=Postgres dotnet run --launch-profile http          # Mac
+$env:Storage__Provider="Postgres"; dotnet run --launch-profile http   # Windows PowerShell
+```
+Sonraki açılışlarda yalnızca `scripts/api-postgres.command` yeterlidir. Bağlantı veya şema eksikse API anlaşılır hata ile durur; sessizce Memory'ye dönmez.
+
+> Supabase'in *publishable / anon* anahtarı bu projede **kullanılmaz**: React veritabanına doğrudan bağlanmaz ve `studio` şeması Data API'ye açılmaz. Backend, en az yetkili `studio_backend` rolüyle doğrudan PostgreSQL'e bağlanır (RLS açık, `anon`/`authenticated` erişimi kapalı).
 
 ### Kalıcılığı gösterme
 Swagger'da `POST /api/members/createMember` → `{"name":"Kalıcı Örnek"}` → dönen `id` ile `GET getMemberById/{id}`. API'yi `Ctrl+C` ile kapatıp Postgres moduyla yeniden başlatın, aynı GET kaydı döndürür; Supabase **Table Editor → studio.members** tablosunda da görünür.
 
 ### Uçtan uca test
-API çalışırken ikinci terminalde:
+API çalışırken `scripts/test-calistir.command` dosyasına çift tıklayın veya ikinci terminalde:
 ```sh
 node scripts/smoke-test.mjs http://localhost:5050
 ```
+Son çalıştırma: Supabase (Postgres modu) üzerinde **27/27 başarılı**.
 27 kontrol: aynı adlı üye silme, boş ad 400, bağlı oturum 409, kapasite 409, yanlış oturum kaydını kaldırma, salon taşıma, aidat ekleme/durum/silme ve 1.000 / 1.000 rapor örneği. Test kendi kayıtlarını sonunda siler.
 
 ---
