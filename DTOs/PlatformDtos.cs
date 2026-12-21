@@ -14,7 +14,6 @@ public class AdminSetupRequest
 {
     [Required(ErrorMessage = "Kullanıcı adı zorunludur.")] public string Username { get; set; } = "";
     [Required(ErrorMessage = "Ad soyad zorunludur.")] public string FullName { get; set; } = "";
-    public string? Email { get; set; }
     [Required(ErrorMessage = "Şifre zorunludur.")] public string Password { get; set; } = "";
 }
 
@@ -51,7 +50,7 @@ public class ChangePasswordRequest
 // ---------------- Üye profili (yönetici) ----------------
 // Status: aktif | pasif | bitiyor | süresi-doldu
 public record MemberProfileDto(
-    int Id, string Name, string? Email, string? Phone, bool IsActive,
+    int Id, string Name, string? Phone, bool IsActive,
     DateOnly? MembershipStart, DateOnly? MembershipEnd, int? LessonCredits, bool HasPassword,
     string Status, decimal MonthlyFee);
 
@@ -71,7 +70,6 @@ public class MemberProfileRequest
     [Required(ErrorMessage = "Üye adı zorunludur.")]
     [StringLength(100, MinimumLength = 2, ErrorMessage = "Üye adı 2-100 karakter olmalıdır.")]
     public string Name { get; set; } = "";
-    [StringLength(120)] public string? Email { get; set; }
     [StringLength(20)] public string? Phone { get; set; }
     public bool IsActive { get; set; } = true;
     public DateOnly? MembershipStart { get; set; }
@@ -104,7 +102,7 @@ public class AttendanceRequest
 
 // ---------------- Üye paneli (api/me) ----------------
 public record MeSummaryDto(
-    string Name, string StudioName, bool IsActive, DateOnly? MembershipEnd, int? DaysLeft, int? LessonCredits,
+    string Name, string StudioName, bool IsActive, DateOnly? MembershipStart, DateOnly? MembershipEnd, int? DaysLeft, int? LessonCredits,
     BookingDto? NextSession, int UpcomingCount, int AttendedCount, int UnreadNotifications, string JourneyHeadline);
 
 // MyStatus: booked | waitlisted | none
@@ -117,19 +115,23 @@ public record MeBookingsDto(IReadOnlyList<MeScheduleItemDto> Upcoming, IReadOnly
 public record MePaymentsDto(decimal MonthlyFee, decimal TotalPaid, decimal TotalPending, IReadOnlyList<DueListItemDto> Dues);
 
 public record NotificationDto(int Id, int MemberId, string MemberName, string Title, string Body, string Kind,
-    DateTimeOffset CreatedAt, bool IsRead, string? EmailStatus);
+    DateTimeOffset CreatedAt, bool IsRead);
 
 // ---------------- Pilates Hafıza Haritası ----------------
 public record MonthlyCountDto(string Period, int Count);
 public record BadgeDto(string Key, string Title, string Description, bool Earned, DateOnly? EarnedAt);
 public record GoalDto(int Id, string Title, int? TargetLessons, int Progress, bool Completed, DateOnly? CompletedAt);
 public record NoteDto(int Id, string Note, string? Trainer, DateTimeOffset CreatedAt);
-public record MilestoneDto(int Target, int Remaining, int Percent);
+public record MilestoneDto(int Target, int Remaining, int Percent, int Previous);
+public record MilestoneReachedDto(int Lessons, DateOnly ReachedAt);
+public record WeeklyCountDto(DateOnly WeekStart, int Count);
 
 public record JourneyDto(
     int MemberId, string MemberName, DateOnly JourneyStart, int MonthNumber, int TotalAttended, int UpcomingCount,
     IReadOnlyList<MonthlyCountDto> Monthly, IReadOnlyList<BadgeDto> Badges, IReadOnlyList<GoalDto> Goals,
-    IReadOnlyList<NoteDto> Notes, MilestoneDto NextMilestone, IReadOnlyList<string> Highlights);
+    IReadOnlyList<NoteDto> Notes, MilestoneDto NextMilestone, IReadOnlyList<string> Highlights,
+    BookingDto? FirstLesson, IReadOnlyList<MilestoneReachedDto> Milestones, IReadOnlyList<WeeklyCountDto> Weekly,
+    int CompletedGoals, int ThisMonth);
 
 public class GoalRequest
 {
@@ -163,8 +165,7 @@ public class ReminderRequest
 }
 
 // ---------------- Bildirimler (yönetici) ----------------
-public record SendResultDto(int Sent, int Emailed, bool EmailConfigured);
-public record EmailStatusDto(bool Configured, string? From);
+public record SendResultDto(int Sent);
 
 public class SendNotificationRequest
 {
@@ -175,14 +176,13 @@ public class SendNotificationRequest
 }
 
 // ---------------- Stüdyo ayarları ----------------
-public record SettingsDto(string StudioName, string Phone, string Email, string Address,
+public record SettingsDto(string StudioName, string Phone, string Address,
     int DueDay, int ReminderDays, int InactiveDays, int CancelThreshold, int CancelWindowHours);
 
 public class SettingsRequest
 {
     [Required(ErrorMessage = "Stüdyo adı zorunludur.")] public string StudioName { get; set; } = "";
     public string? Phone { get; set; }
-    public string? Email { get; set; }
     public string? Address { get; set; }
     [Range(1, 28, ErrorMessage = "Son ödeme günü 1-28 arasında olmalıdır.")] public int DueDay { get; set; } = 10;
     [Range(1, 60, ErrorMessage = "Hatırlatma süresi 1-60 gün olmalıdır.")] public int ReminderDays { get; set; } = 7;

@@ -56,7 +56,7 @@ Kod yeri: `Services/RoomService.cs → DeleteRoom`. API atlanırsa bile `studio.
 |---|---|
 | **Hazır gelen** (dokunulmadı) | Dashboard özeti, bugünkü oturumlar, üye listeleme/ekleme/güncelleme, üyenin ders türü kayıtları, aylık aidat tanımı, dönem aidatı GET/PUT, eğitmen ücreti GET/PUT, Memory/Postgres seçimi, public demo sınırı, Dockerfile |
 | **Değiştirilen** | Tüm hazır controller'lara `[Authorize(Roles = "Admin")]` · `SessionService` (N+1 sorgu kaldırıldı, kapasite; kayıt kuralları artık `BookingService`'te), `TrainerService.GetTrainers` (saatlik ücret de döner), `UpdateTrainer` (ad + ücret), `ApiExceptionFilter` (409), `Program.cs` (CORS'a PATCH/DELETE, Swagger XML açıklamaları, ReportService), modeller (`Session.Capacity`, `MembershipDue.PaidAt`) |
-| **Eklenen (Denge Studio)** | Rol tabanlı giriş ve çerez oturumu · üye paneli (`api/me`) · üye profili · bekleme listesi, katılım, ders hakkı, aynı saat kuralı · bildirimler + e-posta + otomatik hatırlatma · Pilates Hafıza Haritası · Devamlılık Radarı · stüdyo ayarları · genel bakış · aidatta gecikti durumu ve ödeme yöntemi · `database/04_platform.sql` |
+| **Eklenen (Denge Studio)** | Rol tabanlı giriş ve çerez oturumu · üye paneli (`api/me`) · üye profili · bekleme listesi, katılım, ders hakkı, aynı saat kuralı · uygulama içi bildirimler + otomatik hatırlatma · Pilates Hafıza Haritası · Devamlılık Radarı · stüdyo ayarları · genel bakış · aidatta gecikti durumu ve ödeme yöntemi · `database/04_platform.sql` |
 | **Eklenen** | Üye silme · salon / eğitmen / ders türü CRUD ve bağlı kayıt koruması · salon oturumlarını taşıma · oturum silme · üye–oturum kayıtları ve kapasite · aidat takibi (listele, ekle, ödendi/bekliyor, sil) · tahsilat raporu · `database/03_features.sql` · `scripts/smoke-test.mjs` |
 
 ## 3. Endpoint listesi (eklenenler ★)
@@ -148,7 +148,7 @@ node scripts/smoke-test.mjs http://localhost:5050
 # yönetici hesabı varsa:
 STUDIO_ADMIN_USER=<kullanıcı> STUDIO_ADMIN_PASSWORD=<şifre> node scripts/smoke-test.mjs http://localhost:5050
 ```
-Son çalıştırma: bellek modunda ve **Supabase (Postgres) üzerinde 62/62 başarılı**.
+Son çalıştırma: bellek modunda ve **Supabase (Postgres) üzerinde 63/63 başarılı**.
 Kontroller: yönergedeki 27 senaryo (aynı adlı üye silme, boş ad 400, bağlı oturum 409, kapasite 409, yanlış oturum kaydını kaldırma, salon taşıma, aidat, 1.000 / 1.000 rapor) + Denge Studio: oturumsuz 401, hatalı giriş 401, üye → yönetici ucu 403, yönetici → üye ucu 403, üye yalnızca kendi verisi, aynı saatte ikinci ders 409, kontenjan 409, bekleme listesi ve otomatik derse alma, iptalde ders hakkı iadesi, ders hakkı bitince 409, pasif üye 409, hafıza haritası, radar, gecikti durumu, ödeme yöntemi, ayar doğrulama, çıkış ve silinen üyenin oturumunun düşmesi. Hiç yönetici yoksa test rastgele şifreli geçici bir yönetici kurar; test kendi kayıtlarını sonunda siler.
 
 ---
@@ -162,7 +162,7 @@ Kontroller: yönergedeki 27 senaryo (aynı adlı üye silme, boş ad 400, bağl�
 - **Her istekte doğrulama:** `OnValidatePrincipal`, çerezdeki hesabın hâlâ var olup olmadığını kontrol eder; silinen üyenin oturumu anında düşer.
 - **Şifreler:** PBKDF2-SHA256, 100.000 tur, rastgele tuz (`Services/Passwords.cs`). Hatalı girişte "kullanıcı yok" ile "şifre yanlış" ayırt edilmez. Giriş uçları IP başına dakikada 10 istekle sınırlıdır (**429**).
 - **İlk kurulum:** Hiç yönetici yoksa `POST /api/auth/setupAdmin` ilk hesabı oluşturur, sonra bu uç **409** döner. Depoda hiçbir hazır şifre yoktur.
-- **Şifremi unuttum:** `forgotPassword` 6 haneli, 15 dakika geçerli bir kod üretir ve yalnızca özetini saklar. Kod API konsoluna `[ŞİFRE SIFIRLAMA]` satırı olarak yazılır; SMTP ayarlıysa yöneticinin e-postasına da gider. En fazla 5 hatalı deneme yapılabilir.
+- **Şifremi unuttum:** `forgotPassword` 6 haneli, 15 dakika geçerli bir kod üretir ve yalnızca özetini saklar. Kod, API'nin çalıştığı terminal penceresine `[ŞİFRE SIFIRLAMA]` satırı olarak yazılır; yalnızca sunucuya erişen kişi görür. En fazla 5 hatalı deneme yapılabilir.
 - **Swagger:** Önce `POST /api/auth/adminLogin` çağrılır. Çerez aynı adreste olduğu için sonraki istekler otomatik yetkilidir.
 
 ### 6.2 Yeni uçlar
@@ -174,7 +174,7 @@ Kontroller: yönergedeki 27 senaryo (aynı adlı üye silme, boş ad 400, bağl�
 | Oturum (`api/sessions`) | `setAttendance/{id}/{memberId}`, `getWaitlist/{id}`, `addToWaitlist/{id}`, `removeFromWaitlist/{id}/{memberId}` |
 | Hafıza Haritası (`api/journey`) | `getJourney/{memberId}`, `addGoal`, `setGoalCompleted`, `deleteGoal`, `addNote`, `deleteNote` |
 | Radar (`api/radar`) | `getRadar`, `sendReminders` |
-| Bildirim (`api/notifications`) | `getNotifications`, `sendNotification`, `runReminders`, `getEmailStatus` |
+| Bildirim (`api/notifications`) | `getNotifications`, `sendNotification`, `runReminders` |
 | Ayarlar / genel bakış | `api/settings/getSettings`, `updateSettings` · `api/overview/getOverview` |
 | Aidat (değişti) | Yanıtta `status` (`paid` / `pending` / `overdue`), `paymentMethod`, `dueDate`; `getDues?status=overdue`; `createDue` ve `updateDueStatus` gövdesinde `paymentMethod` (`nakit` / `kart` / `havale`) |
 
@@ -189,7 +189,7 @@ Kurallar `PostgresPlatformRepository.TryReserve` içinde **tek transaction** ve 
 7. Ders geçmişi: saati geçmiş rezervasyon "katıldı" sayılır; yönetici "gelmedi" işaretlerse sayılmaz (`session_bookings.attended`). İptaller `booking_cancellations` tablosuna yazılır.
 
 ### 6.4 Pilates Hafıza Haritası ve Akıllı Devamlılık Radarı
-- **Hafıza Haritası (`JourneyService`):** Toplam katılım, son 6 ayın devamlılık grafiği, kişisel hedefler (hedef ders sayısına ulaşınca otomatik tamamlanır), eğitmen notları ve yolculuğun başlangıç tarihi gösterilir. Bir sonraki kilometre taşı 1, 5, 10, 20, 25… dizisinden seçilir; "Pilates yolculuğunda 3. ayın!" gibi mesajlar bu verilerden üretilir.
+- **Hafıza Haritası (`JourneyService`):** İlk katıldığı ders, ulaşılan kilometre taşları (tarihleriyle), toplam katılım, son 8 haftanın etkinlik grafiği, son 6 ayın devamlılık grafiği, tamamlanan hedef sayısı, kişisel hedefler (hedef ders sayısına ulaşınca otomatik tamamlanır), eğitmen notları ve yolculuğun başlangıç tarihi gösterilir. Bir sonraki kilometre taşı 1, 5, 10, 20, 25… dizisinden seçilir; "Pilates yolculuğunda 3. ayın!" gibi mesajlar bu verilerden üretilir.
   - Rozetler: İlk Ders, 10 / 25 / 50 Ders Tamamlandı, Düzenli Katılım (art arda 4 hafta, her hafta en az bir ders), Hedef Tamamlandı.
   - Rozetler saklanmaz; her istekte gerçek kayıtlardan hesaplanır, bu yüzden veriyle çelişemez.
 - **Devamlılık Radarı (`RadarService`):** Tahmin yapmaz; yalnızca gerçek kayıtlara bakar. `GetMemberActivity` tek SQL sorgusuyla her üyenin son katılımını, katılım sayısını ve iptallerini getirir. Üç liste üretir:
@@ -199,19 +199,13 @@ Kurallar `PostgresPlatformRepository.TryReserve` içinde **tek transaction** ve 
 
   Yönetici seçtiği üyelere düzenlenebilir, nazik bir hatırlatma gönderir.
 
-### 6.5 Bildirimler ve e-posta
-- Bildirim önce veritabanına (`notifications`) yazılır ve üye panelinde görünür. SMTP ayarlıysa ve üyenin e-posta adresi varsa e-postayla da gönderilir. Gönderim sonucu `email_status` alanına yazılır.
+### 6.5 Bildirimler (uygulama içi)
+- Bildirim veritabanına (`notifications`) yazılır ve üyenin panelinde, *Bildirimlerim* sayfasında ve ana sayfadaki sayaçta görünür. Üye okundu işaretleyebilir.
+- E-posta gönderimi bu sürümde yoktur.
 - `ReminderBackgroundService` 6 saatte bir çalışır: üyeliği bitmek üzere olanlara ve son ödeme günü geçmiş aidatı olanlara hatırlatma oluşturur. `dedupe_key` sayesinde aynı konu için ikinci hatırlatma gitmez.
-- SMTP ayarları yalnızca user-secrets'a yazılır (repoya girmez). Gmail için 16 haneli "uygulama şifresi" kullanılır:
-```sh
-dotnet user-secrets set "Smtp:Host" "smtp.gmail.com"
-dotnet user-secrets set "Smtp:Port" "587"
-dotnet user-secrets set "Smtp:User" "<adres@gmail.com>"
-dotnet user-secrets set "Smtp:Password" "<uygulama-şifresi>"
-dotnet user-secrets set "Smtp:From" "<adres@gmail.com>"
-```
 
 ### 6.6 Veritabanı (`database/04_platform.sql`)
+- `admin_users.email`, `member_profiles.email` ve `notifications.email_status` sütunları ileride kullanılmak üzere şemada duruyor; uygulama bunları kullanmıyor.
 - Yeni tablolar: `admin_users`, `member_profiles`, `booking_cancellations`, `session_waitlist`, `notifications`, `member_goals`, `trainer_notes`, `settings`.
 - Mevcut tablolara eklenen sütunlar: `session_bookings.attended`, `membership_dues.payment_method`.
 - Tüm yeni tablolarda RLS açıktır ve yalnızca `studio_backend` rolüne gerekli yetkiler verilir. Üye silinince bağlı kayıtlar `ON DELETE CASCADE` ile temizlenir.

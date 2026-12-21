@@ -5,24 +5,15 @@ using StudioManagement.Repositories;
 
 namespace StudioManagement.Services;
 
-// (EKLENDİ) Üyelere bildirim gönderir: uygulama içi kayıt + (ayarlıysa) e-posta.
+// (EKLENDİ) Üyelere uygulama içi bildirim gönderir; üye bildirimi panelindeki "Bildirimlerim" sayfasında görür.
 // Otomatik hatırlatmalar: üyeliği bitmek üzere olanlar ve son ödeme günü geçmiş aidatlar.
 // dedupe anahtarı sayesinde aynı konu için ikinci hatırlatma gönderilmez.
 public class NotificationService(
-    IStudioRepository studio, IPlatformRepository platform, EmailSender email, SettingsService settings, StudioClock clock)
+    IStudioRepository studio, IPlatformRepository platform, SettingsService settings, StudioClock clock)
 {
-    public bool EmailConfigured => email.IsConfigured;
-    public EmailStatusDto GetEmailStatus() => new(email.IsConfigured, email.FromAddress);
-
-    // Tek üyeye bildirim. Dönen true: bildirim oluşturuldu; e-posta durumu kayda yazılır.
-    public (bool Sent, bool Emailed) Send(int memberId, string title, string body, string kind, string? dedupeKey = null)
-    {
-        var item = platform.AddNotification(memberId, title, body, kind, dedupeKey);
-        if (item is null) return (false, false);
-        var status = email.Send(platform.GetProfile(memberId).Email, $"{settings.Get().StudioName} · {title}", body);
-        platform.SetEmailStatus(item.Id, status);
-        return (true, status == "gonderildi");
-    }
+    // Tek üyeye bildirim. false: aynı konu için daha önce hatırlatma gönderilmiş (dedupe).
+    public bool Send(int memberId, string title, string body, string kind, string? dedupeKey = null) =>
+        platform.AddNotification(memberId, title, body, kind, dedupeKey) is not null;
 
     public SendResultDto SendMany(IEnumerable<int> memberIds, string title, string body, string kind)
     {
@@ -32,14 +23,8 @@ public class NotificationService(
         var targets = memberIds.Distinct().ToArray();
         if (targets.Length == 0) throw new ValidationException("En az bir üye seçin.");
         if (targets.Any(id => !known.Contains(id))) throw new ValidationException("Seçilen üyelerden biri bulunamadı.");
-        int sent = 0, emailed = 0;
-        foreach (var id in targets)
-        {
-            var (ok, mailed) = Send(id, cleanTitle, cleanBody, kind);
-            if (ok) sent++;
-            if (mailed) emailed++;
-        }
-        return new SendResultDto(sent, emailed, email.IsConfigured);
+        var sent = targets.Count(id => Send(id, cleanTitle, cleanBody, kind));
+        return new SendResultDto(sent);
     }
 
     public SendResultDto SendFromAdmin(SendNotificationRequest request)
@@ -52,8 +37,7 @@ public class NotificationService(
     {
         var names = studio.GetMembers().ToDictionary(m => m.Id, m => m.Name);
         return platform.GetNotifications(memberId, limit).Select(n => new NotificationDto(n.Id, n.MemberId,
-            names.GetValueOrDefault(n.MemberId, $"Üye #{n.MemberId}"), n.Title, n.Body, n.Kind, n.CreatedAt, n.ReadAt is not null,
-            n.EmailStatus)).ToArray();
+            names.GetValueOrDefault(n.MemberId, $"Üye #{n.MemberId}"), n.Title, n.Body, n.Kind, n.CreatedAt, n.ReadAt is not null)).ToArray();
     }
 
     // Otomatik hatırlatmalar (arka plan görevi ve "Şimdi çalıştır" düğmesi aynı metodu kullanır).
@@ -71,7 +55,7 @@ public class NotificationService(
             var when = daysLeft == 0 ? "bugün" : $"{daysLeft} gün sonra ({end.ToString("d MMMM", new CultureInfo("tr-TR"))})";
             if (Send(profile.MemberId, "Üyeliğiniz yakında bitiyor",
                     $"Merhaba {names[profile.MemberId]}, üyeliğiniz {when} sona eriyor. Derslerinize kesintisiz devam etmek için stüdyomuzla iletişime geçebilirsiniz.",
-                    "uyelik-bitis", $"uyelik-bitis:{profile.MemberId}:{end:yyyy-MM-dd}").Sent) created++;
+                    "uyelik-bitis", $"uyelik-bitis:{profile.MemberId}:{end:yyyy-MM-dd}")) created++;
         }
         foreach (var due in studio.GetDues(null, false, null))
         {
@@ -80,7 +64,7 @@ public class NotificationService(
             if (today <= dueDate) continue;
             if (Send(due.MemberId, "Aidat ödemesi gecikti",
                     $"Merhaba {names[due.MemberId]}, {due.Period} dönemi aidatınızın son ödeme tarihi {dueDate:dd.MM.yyyy} idi. Ödemenizi stüdyomuzda yapabilirsiniz.",
-                    "aidat-gecikti", $"aidat-gecikti:{due.MemberId}:{due.Period}").Sent) created++;
+                    "aidat-gecikti", $"aidat-gecikti:{due.MemberId}:{due.Period}")) created++;
         }
         return created;
     }

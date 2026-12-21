@@ -20,7 +20,9 @@ public class JourneyService(IStudioRepository studio, IPlatformRepository platfo
         var now = clock.ToLocal(clock.UtcNow);
         var today = clock.Today;
         var bookings = platform.GetMemberBookings(memberId);
-        var attended = bookings.Where(b => b.Date.ToDateTime(b.Time) <= now && b.Attended != false).Select(b => b.Date).OrderBy(d => d).ToArray();
+        var attendedBookings = bookings.Where(b => b.Date.ToDateTime(b.Time) <= now && b.Attended != false)
+            .OrderBy(b => b.Date).ThenBy(b => b.Time).ToArray();
+        var attended = attendedBookings.Select(b => b.Date).ToArray();
         var upcoming = bookings.Count(b => b.Date.ToDateTime(b.Time) > now);
         var total = attended.Length;
 
@@ -66,8 +68,17 @@ public class JourneyService(IStudioRepository studio, IPlatformRepository platfo
         var remaining = next - total;
         highlights.Add($"Bir sonraki hedefin {next} ders. {(remaining == 1 ? "Sadece 1 ders kaldı!" : $"{remaining} ders kaldı.")}");
 
+        // (EKLENDİ) İlk katıldığı ders, ulaşılan kilometre taşları ve son 8 haftanın etkinlik grafiği
+        var firstLesson = attendedBookings.Length > 0 ? StudioNames.Load(studio).Booking(attendedBookings[0], "katildi") : null;
+        var reached = Milestones.Where(m => m <= total).Select(m => new MilestoneReachedDto(m, attended[m - 1])).ToArray();
+        var thisWeek = StudioClock.StartOfWeek(today);
+        var weekly = Enumerable.Range(0, 8).Select(i => thisWeek.AddDays(-7 * (7 - i)))
+            .Select(w => new WeeklyCountDto(w, attended.Count(a => a >= w && a < w.AddDays(7)))).ToArray();
+        var thisMonth = attended.Count(a => a.Year == today.Year && a.Month == today.Month);
+
         return new JourneyDto(memberId, member.Name, start, monthNumber, total, upcoming, monthly, badges, goals, notes,
-            new MilestoneDto(next, remaining, Math.Clamp(percent, 0, 100)), highlights);
+            new MilestoneDto(next, remaining, Math.Clamp(percent, 0, 100), previous), highlights,
+            firstLesson, reached, weekly, goals.Count(g => g.Completed), thisMonth);
     }
 
     public string Headline(int memberId)

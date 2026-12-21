@@ -92,7 +92,7 @@ public class MemberProfileService(IStudioRepository studio, IPlatformRepository 
         var existing = platform.GetProfile(id);
         return (existing with
         {
-            Email = InputRules.Email(request.Email), Phone = InputRules.Phone(request.Phone), IsActive = request.IsActive,
+            Email = null, Phone = InputRules.Phone(request.Phone), IsActive = request.IsActive,
             MembershipStart = request.MembershipStart, MembershipEnd = request.MembershipEnd, LessonCredits = request.LessonCredits
         }, password);
     }
@@ -106,7 +106,7 @@ public class MemberProfileService(IStudioRepository studio, IPlatformRepository 
             : profile.MembershipEnd is { } end && end < today ? "suresi-doldu"
             : profile.MembershipEnd is { } soon && soon.DayNumber - today.DayNumber <= 7 ? "bitiyor"
             : "aktif";
-        return new MemberProfileDto(member.Id, member.Name, profile.Email, profile.Phone, profile.IsActive,
+        return new MemberProfileDto(member.Id, member.Name, profile.Phone, profile.IsActive,
             profile.MembershipStart, profile.MembershipEnd, profile.LessonCredits, profile.PasswordHash is not null, status, member.MonthlyFee);
     }
 }

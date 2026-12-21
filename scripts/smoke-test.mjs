@@ -124,7 +124,7 @@ check(Array.isArray(after.trend) && after.trend.length === 6, 'Son 6 aylık eği
 // 7) Denge Studio: üye girişi, rol ayrımı, rezervasyon kuralları, bekleme listesi, ders hakkı
 const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
 const pw1 = secret(), pw2 = secret();
-const m1 = await call('POST', '/api/member-profiles/createMember', { name: 'Test Pilates Üyesi', password: pw1, lessonCredits: 2, isActive: true, email: '', phone: '' });
+const m1 = await call('POST', '/api/member-profiles/createMember', { name: 'Test Pilates Üyesi', password: pw1, lessonCredits: 2, isActive: true, phone: '' });
 const m2 = await call('POST', '/api/member-profiles/createMember', { name: 'Test Bekleyen Üye', password: pw2, isActive: true });
 check(m1.status === 201 && m2.status === 201 && m1.data.lessonCredits === 2 && m2.data.lessonCredits === null, 'Profilli iki üye eklendi (2 ders hakkı / sınırsız)', m1.data);
 check((await call('POST', '/api/member-profiles/createMember', { name: 'Şifresiz Üye' })).status === 400, 'Şifresiz yeni üye → 400');
@@ -162,7 +162,9 @@ check((await call('POST', `/api/sessions/addSessionMember/${s3.data.id}`, { memb
 check((await memberCall('GET', '/api/me/getBookings')).status === 200 && (await memberCall('GET', '/api/me/getJourney')).data?.badges?.length === 6, 'Üye: rezervasyonlarım ve Hafıza Haritası (6 rozet)');
 const goal = await call('POST', `/api/journey/addGoal/${m1.data.id}`, { title: 'Core gücünü artır', targetLessons: 5 });
 const note = await call('POST', `/api/journey/addNote/${m1.data.id}`, { trainerId: trainer.data.id, note: 'Nefes ve duruş çok iyi gelişiyor.' });
-check(goal.status === 200 && note.status === 200 && (await memberCall('GET', '/api/me/getJourney')).data?.notes?.length === 1, 'Hedef ve eğitmen notu üyenin haritasında görünüyor');
+const map = (await memberCall('GET', '/api/me/getJourney')).data;
+check(goal.status === 200 && note.status === 200 && map?.notes?.length === 1, 'Hedef ve eğitmen notu üyenin haritasında görünüyor');
+check(map?.weekly?.length === 8 && Array.isArray(map?.milestones) && 'firstLesson' in map && map?.nextMilestone?.previous >= 0, 'Haritada ilk ders, kilometre taşları ve 8 haftalık etkinlik var');
 const radar = await call('GET', '/api/radar/getRadar');
 check(radar.status === 200 && Array.isArray(radar.data.inactive), 'Devamlılık Radarı çalışıyor');
 const remind = await call('POST', '/api/radar/sendReminders', { memberIds: [m1.data.id], title: 'Sizi özledik', message: 'Haftalık programdan size uygun bir ders seçebilirsiniz.' });
