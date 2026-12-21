@@ -1,0 +1,16 @@
+**/bin
+**/obj
+.git
+.vs
+.vscode
+artifacts
+**/*.zip
+**/*.user
+**/*.suo
+**/.env*
+**/*secrets*.json
+**/appsettings.*.json
+Properties
+scripts
+database
+*.md
