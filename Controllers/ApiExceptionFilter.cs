@@ -10,6 +10,7 @@ namespace StudioManagement.Controllers;
 //   ValidationException  → 400 Bad Request  (geçersiz giriş)
 //   KeyNotFoundException → 404 Not Found    (kayıt yok)
 //   ConflictException    → 409 Conflict     (iş kuralı: ör. bağlı oturumu olan salon)  ← EKLENDİ
+//   UnauthorizedAccess   → 401              (hatalı kullanıcı adı / şifre)             ← EKLENDİ
 //   FK / unique ihlali   → 409 Conflict     (veritabanı son savunma hattı)            ← EKLENDİ
 //   Diğer Npgsql hataları→ 503              (veritabanına ulaşılamadı)
 public class ApiExceptionFilter : IExceptionFilter
@@ -21,6 +22,7 @@ public class ApiExceptionFilter : IExceptionFilter
             ValidationException e => (StatusCodes.Status400BadRequest, e.Message),
             KeyNotFoundException e => (StatusCodes.Status404NotFound, e.Message),
             ConflictException e => (StatusCodes.Status409Conflict, e.Message),
+            UnauthorizedAccessException e => (StatusCodes.Status401Unauthorized, e.Message),   // EKLENDİ: hatalı giriş
             PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } =>
                 (StatusCodes.Status409Conflict, "Kayıt başka kayıtlar tarafından kullanıldığı için işlem yapılamadı."),
             PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } =>
@@ -36,6 +38,7 @@ public class ApiExceptionFilter : IExceptionFilter
             Title = status switch
             {
                 400 => "Giriş geçersiz.",
+                401 => "Giriş yapılamadı.",
                 404 => "Kayıt bulunamadı.",
                 409 => "İşlem iş kuralı nedeniyle yapılamadı.",
                 _ => "Veritabanı işlemi tamamlanamadı."

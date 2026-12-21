@@ -36,4 +36,51 @@ public static class InputRules
             throw new ValidationException("Dönem yyyy-MM biçiminde olmalıdır; örnek: 2026-12.");
         return period;
     }
+
+    // ---------------- (EKLENDİ) Denge Studio platform kuralları ----------------
+    private static readonly System.Text.RegularExpressions.Regex EmailPattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+    private static readonly System.Text.RegularExpressions.Regex PhonePattern = new(@"^[0-9 +()-]{7,20}$");
+    private static readonly System.Text.RegularExpressions.Regex UsernamePattern = new(@"^[a-z0-9._-]{3,40}$");
+
+    // Boş e-posta "yok" demektir; doluysa biçimi doğrulanır.
+    public static string? Email(string? value)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length > 120 || !EmailPattern.IsMatch(trimmed)) throw new ValidationException("Geçerli bir e-posta adresi girin; örnek: ad@ornek.com.");
+        return trimmed.ToLowerInvariant();
+    }
+
+    public static string? Phone(string? value)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (!PhonePattern.IsMatch(trimmed)) throw new ValidationException("Telefon yalnızca rakam, boşluk, +, -, ( ) içerebilir ve 7-20 karakter olmalıdır.");
+        return trimmed;
+    }
+
+    public static string Username(string? value)
+    {
+        var trimmed = value?.Trim().ToLowerInvariant() ?? "";
+        if (!UsernamePattern.IsMatch(trimmed))
+            throw new ValidationException("Kullanıcı adı 3-40 karakter olmalı; yalnızca küçük harf, rakam, nokta, tire ve alt çizgi içerebilir.");
+        return trimmed;
+    }
+
+    // Şifre kuralı: en az minLength karakter, en az bir harf ve bir rakam.
+    public static string Password(string? value, int minLength, string field = "Şifre")
+    {
+        if (string.IsNullOrEmpty(value) || value.Length < minLength || value.Length > 128)
+            throw new ValidationException($"{field} en az {minLength} karakter olmalıdır.");
+        if (!value.Any(char.IsLetter) || !value.Any(char.IsDigit))
+            throw new ValidationException($"{field} en az bir harf ve bir rakam içermelidir.");
+        return value;
+    }
+
+    public static string Text(string? value, string field, int min, int max)
+    {
+        var trimmed = value?.Trim() ?? "";
+        if (trimmed.Length < min || trimmed.Length > max) throw new ValidationException($"{field} {min}-{max} karakter olmalıdır.");
+        return trimmed;
+    }
 }
