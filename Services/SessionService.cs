@@ -8,7 +8,8 @@ namespace StudioManagement.Services;
 
 // Programı filtreler, yeni oturumun tarihini ve ilişkili kayıtlarını doğrular.
 // (EKLENDİ) Oturum silme, kapasite ve üye–oturum kayıtları.
-public class SessionService(IStudioRepository repository, StudioClock clock)
+// (EKLENDİ) Rezervasyon kuralları BookingService'te; katılım ve bekleme listesi IPlatformRepository'de.
+public class SessionService(IStudioRepository repository, IPlatformRepository platform, BookingService booking, StudioClock clock)
 {
     public IReadOnlyList<TodaySessionDto> GetToday()
     {
@@ -53,6 +54,7 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         if (session.Capacity < booked)
             throw new ConflictException($"Bu oturuma {booked} üye kayıtlı. Kapasite {booked} değerinin altına düşürülemez.");
         repository.UpdateSession(session);
+        booking.PromoteWaitlist(id);   // EKLENDİ: kapasite arttıysa bekleme listesindeki üyeler derse alınır
         return GetById(id);
     }
 
@@ -60,6 +62,7 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
     public void DeleteSession(int id)
     {
         GetRequired(id);
+        booking.BeforeSessionDeleted(id);   // EKLENDİ: ders hakkı iadesi + üyelere bildirim
         repository.DeleteSession(id);
     }
 
@@ -69,20 +72,17 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         var session = GetRequired(id);
         var bookings = repository.GetSessionBookings(id);
         var members = repository.GetMembers().ToDictionary(x => x.Id);
+        var attendance = platform.GetAttendance(id);
         var list = bookings.Where(b => members.ContainsKey(b.MemberId))
-            .Select(b => new MemberDto(b.MemberId, members[b.MemberId].Name)).ToArray();
+            .Select(b => new SessionMemberItemDto(b.MemberId, members[b.MemberId].Name, attendance.GetValueOrDefault(b.MemberId))).ToArray();
         return new SessionMembersDto(id, session.Capacity, list.Length, list);
     }
 
     public SessionMembersDto AddMember(int id, SessionMemberRequest request)
     {
-        var session = GetRequired(id);
-        if (repository.GetMember(request.MemberId) is null) throw new ValidationException("Seçilen üye mevcut değil.");
-        if (repository.GetSessionBookings(id).Any(x => x.MemberId == request.MemberId))
-            throw new ConflictException("Bu üye bu oturuma zaten kayıtlı.");
-        // Kapasite kontrolü repository'de kilitli transaction içinde tekrarlanır (eşzamanlı istek güvenliği).
-        if (!repository.TryAddSessionBooking(id, request.MemberId, session.Capacity))
-            throw new ConflictException($"Oturum dolu (kapasite {session.Capacity}). Kapasiteyi artırın veya başka bir oturum seçin.");
+        GetRequired(id);
+        // DEĞİŞTİ: kontenjan, aynı saatte ikinci ders, ders hakkı ve üyelik durumu BookingService'te tek kilitli işlemde kontrol edilir.
+        booking.Reserve(id, request.MemberId, byMember: false);
         return GetMembers(id);
     }
 
@@ -90,8 +90,54 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
     public void RemoveMember(int id, int memberId)
     {
         GetRequired(id);
-        if (!repository.RemoveSessionBooking(id, memberId))
+        // DEĞİŞTİ: kayıt kaldırılır, iptal geçmişine yazılır, gelecekteki derste ders hakkı iade edilir,
+        // boşalan yere bekleme listesindeki ilk üye alınır.
+        booking.Cancel(id, memberId, byMember: false);
+    }
+
+    // ---------------- (EKLENDİ) Katılım ve bekleme listesi ----------------
+    public SessionMembersDto SetAttendance(int id, int memberId, AttendanceRequest request)
+    {
+        var session = GetRequired(id);
+        if (session.Date > clock.Today) throw new ConflictException("Henüz yapılmamış bir ders için katılım işaretlenemez.");
+        if (!platform.SetAttendance(id, memberId, request.Attended))
             throw new KeyNotFoundException("Bu üyenin bu oturumda kaydı bulunamadı.");
+        return GetMembers(id);
+    }
+
+    public IReadOnlyList<WaitlistItemDto> GetWaitlist(int id)
+    {
+        GetRequired(id);
+        return ToWaitlistDtos(platform.GetWaitlist(id));
+    }
+
+    public IReadOnlyList<WaitlistItemDto> AddToWaitlist(int id, SessionMemberRequest request)
+    {
+        booking.JoinWaitlist(id, request.MemberId, byMember: false);
+        return GetWaitlist(id);
+    }
+
+    public void RemoveFromWaitlist(int id, int memberId)
+    {
+        GetRequired(id);
+        booking.LeaveWaitlist(id, memberId);
+    }
+
+    public IReadOnlyList<WaitlistItemDto> GetWaitlistFrom(DateOnly from) => ToWaitlistDtos(platform.GetUpcomingWaitlist(from));
+
+    private IReadOnlyList<WaitlistItemDto> ToWaitlistDtos(IReadOnlyList<WaitlistEntry> entries)
+    {
+        var members = repository.GetMembers().ToDictionary(x => x.Id, x => x.Name);
+        var labels = new Dictionary<int, string>();
+        string Label(int sessionId)
+        {
+            if (labels.TryGetValue(sessionId, out var label)) return label;
+            var session = repository.GetSession(sessionId);
+            return labels[sessionId] = session is null ? $"Oturum #{sessionId}" : booking.Label(session);
+        }
+        return entries.GroupBy(e => e.SessionId).SelectMany(g => g.OrderBy(e => e.JoinedAt).Select((e, i) =>
+            new WaitlistItemDto(e.SessionId, Label(e.SessionId), e.MemberId, members.GetValueOrDefault(e.MemberId, $"Üye #{e.MemberId}"), i + 1, e.JoinedAt)))
+            .ToArray();
     }
 
     private Session GetRequired(int id) => repository.GetSession(id) ?? throw new KeyNotFoundException("Oturum bulunamadı.");

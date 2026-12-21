@@ -24,12 +24,12 @@ public record SessionDto(
     int Capacity,
     int BookedCount);
 
-// (EKLENDİ) Oturuma kayıtlı üyeler.
+// (EKLENDİ) Oturuma kayıtlı üyeler. Attended (EKLENDİ): katıldı / gelmedi / işaretlenmedi (null).
 public record SessionMembersDto(
     int SessionId,
     int Capacity,
     int BookedCount,
-    IReadOnlyList<MemberDto> Members);
+    IReadOnlyList<SessionMemberItemDto> Members);
 
 public class SessionRequest
 {
