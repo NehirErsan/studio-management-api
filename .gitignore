@@ -8,3 +8,11 @@ obj/
 .env*
 appsettings.Local.json
 artifacts/
+
+# yerel kontrol çıktıları
+.claude-*
+run-check.command
+api-log.txt
+.DS_Store
+github-gonder.command
+github-yukle.command

@@ -1,3 +1,4 @@
+-- Stüdyonun tablolarını, ilişkilerini ve backend rolünün izinlerini kurar.
 -- İlk kurulum içindir. Mevcut studio şemasını veya rolünü değiştirmez;
 -- isim çakışırsa transaction tamamen geri alınır. Supabase SQL Editor: postgres rolü.
 BEGIN;

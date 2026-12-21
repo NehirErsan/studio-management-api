@@ -3,6 +3,7 @@ using StudioManagement.Repositories;
 
 namespace StudioManagement.Services;
 
+// Kartlardaki sayıları sabit yazmak yerine o anki kayıtlardan hesaplar.
 public class DashboardService(IStudioRepository repository)
 {
     public DashboardSummaryDto GetSummary()
