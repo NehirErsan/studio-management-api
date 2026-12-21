@@ -7,7 +7,8 @@ namespace StudioManagement.Services;
 
 // Varsayılan aylık aidatı ve her aya ait gerçek ödeme kaydını ayrı yönetir.
 // (EKLENDİ) Tüm aidatları listeleme, aidat ekleme, ödendi/bekliyor durumu değiştirme, hatalı kaydı silme.
-public class MembershipFeeService(IStudioRepository repository, MemberService members, StudioClock clock)
+// (EKLENDİ) Gecikti durumu: ödenmemiş ve Stüdyo Ayarları'ndaki son ödeme günü geçmiş aidat. Ödeme yöntemi: nakit/kart/havale.
+public class MembershipFeeService(IStudioRepository repository, MemberService members, SettingsService settings, StudioClock clock)
 {
     public MonthlyFeeDto GetMonthlyFee(int id) => new(id, members.GetRequiredMember(id).MonthlyFee, "TRY");
 
@@ -45,19 +46,20 @@ public class MembershipFeeService(IStudioRepository repository, MemberService me
     public IReadOnlyList<DueListItemDto> GetDues(string? period, string? status, int? memberId)
     {
         if (!string.IsNullOrWhiteSpace(period)) InputRules.Period(period);
-        bool? isPaid = status?.ToLowerInvariant() switch
+        var filter = status?.ToLowerInvariant();
+        bool? isPaid = filter switch
         {
             null or "" or "all" => null,
             "paid" => true,
-            "pending" => false,
-            _ => throw new ValidationException("status yalnızca 'paid', 'pending' veya 'all' olabilir.")
+            "pending" or "overdue" => false,   // EKLENDİ: overdue = gecikti
+            _ => throw new ValidationException("status yalnızca 'paid', 'pending', 'overdue' veya 'all' olabilir.")
         };
         // Üye adları tek sorguyla sözlüğe alınır; her aidat için ayrı üye sorgusu yapılmaz.
         var names = repository.GetMembers().ToDictionary(x => x.Id, x => x.Name);
-        return repository.GetDues(string.IsNullOrWhiteSpace(period) ? null : period, isPaid, memberId)
-            .Select(d => new DueListItemDto(d.MemberId, names.GetValueOrDefault(d.MemberId, $"Üye #{d.MemberId}"),
-                d.Period, d.Amount, d.IsPaid, d.PaidAt, "TRY"))
-            .ToArray();
+        var dueDay = settings.Get().DueDay;
+        var items = repository.GetDues(string.IsNullOrWhiteSpace(period) ? null : period, isPaid, memberId)
+            .Select(d => ToItem(d, names.GetValueOrDefault(d.MemberId, $"Üye #{d.MemberId}"), dueDay));
+        return (filter == "overdue" ? items.Where(x => x.Status == "overdue") : items).ToArray();
     }
 
     public DueListItemDto CreateDue(CreateDueRequest request)
@@ -69,9 +71,10 @@ public class MembershipFeeService(IStudioRepository repository, MemberService me
         // Aynı üyeye aynı dönem için ikinci aidat açılmaz; mevcut kaydın durumu güncellenmelidir.
         if (repository.GetDue(member.Id, period) is not null)
             throw new ConflictException($"{member.Name} için {period} dönemine ait aidat kaydı zaten var. Yeni kayıt yerine mevcut kaydın durumunu güncelleyin.");
-        var due = WithPaymentDate(new MembershipDue(member.Id, period, amount, request.IsPaid), null);
+        var due = WithPaymentDate(new MembershipDue(member.Id, period, amount, request.IsPaid,
+            PaymentMethod: request.IsPaid ? Method(request.PaymentMethod) : null), null);
         repository.SaveDue(due);
-        return new DueListItemDto(member.Id, member.Name, period, amount, due.IsPaid, due.PaidAt, "TRY");
+        return ToItem(due, member.Name, settings.Get().DueDay);
     }
 
     public DueListItemDto UpdateDueStatus(int memberId, string period, DueStatusRequest request)
@@ -80,9 +83,13 @@ public class MembershipFeeService(IStudioRepository repository, MemberService me
         InputRules.Period(period);
         if (request.IsPaid is null) throw new ValidationException("isPaid alanı zorunludur.");
         var existing = repository.GetDue(memberId, period) ?? throw new KeyNotFoundException("Bu döneme ait aidat kaydı bulunamadı.");
-        var updated = WithPaymentDate(existing with { IsPaid = request.IsPaid.Value }, existing);
+        var updated = WithPaymentDate(existing with
+        {
+            IsPaid = request.IsPaid.Value,
+            PaymentMethod = request.IsPaid.Value ? Method(request.PaymentMethod) ?? existing.PaymentMethod : null
+        }, existing);
         repository.SaveDue(updated);
-        return new DueListItemDto(member.Id, member.Name, period, updated.Amount, updated.IsPaid, updated.PaidAt, "TRY");
+        return ToItem(updated, member.Name, settings.Get().DueDay);
     }
 
     // Hatalı aidat kaydını siler. Üye ve diğer dönemlerin kayıtları etkilenmez.
@@ -99,4 +106,23 @@ public class MembershipFeeService(IStudioRepository repository, MemberService me
     {
         PaidAt = !due.IsPaid ? null : existing is { IsPaid: true, PaidAt: not null } ? existing.PaidAt : clock.UtcNow
     };
+
+    // (EKLENDİ) Liste satırı: durum (ödendi / bekliyor / gecikti) ve son ödeme günü burada hesaplanır.
+    private DueListItemDto ToItem(MembershipDue d, string name, int dueDay)
+    {
+        var dueDate = NotificationService.DueDate(d.Period, dueDay);
+        var status = d.IsPaid ? "paid" : clock.Today > dueDate ? "overdue" : "pending";
+        return new DueListItemDto(d.MemberId, name, d.Period, d.Amount, d.IsPaid, d.PaidAt, "TRY", status, d.PaymentMethod, dueDate);
+    }
+
+    private static string? Method(string? value)
+    {
+        var method = value?.Trim().ToLowerInvariant();
+        return method switch
+        {
+            null or "" => null,
+            "nakit" or "kart" or "havale" => method,
+            _ => throw new ValidationException("Ödeme yöntemi nakit, kart veya havale olmalıdır.")
+        };
+    }
 }

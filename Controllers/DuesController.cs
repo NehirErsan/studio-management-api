@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StudioManagement.DTOs;
 using StudioManagement.Services;
@@ -6,7 +7,9 @@ namespace StudioManagement.Controllers;
 
 // (EKLENDİ) Aidat takibi: tüm aidatları listeleme, ekleme, ödendi/bekliyor durumu ve hatalı kaydı silme.
 // İş kuralları mevcut MembershipFeeService'e yeni metot olarak eklendi; ayrı servis açılmadı.
+// (EKLENDİ) Yalnızca yönetici: oturum yoksa 401, üye çağırırsa 403 (yetki sunucuda kontrol edilir).
 [ApiController]
+[Authorize(Roles = AuthService.AdminRole)]
 [Route("api/dues")]
 public class DuesController(MembershipFeeService fees) : ControllerBase
 {

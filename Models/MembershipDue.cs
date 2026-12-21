@@ -8,4 +8,5 @@ public record MembershipDue(
     string Period,
     decimal Amount,
     bool IsPaid,
-    DateTimeOffset? PaidAt = null);
+    DateTimeOffset? PaidAt = null,
+    string? PaymentMethod = null);   // EKLENDİ: nakit / kart / havale

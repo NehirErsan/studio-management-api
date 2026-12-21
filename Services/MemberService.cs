@@ -6,7 +6,7 @@ namespace StudioManagement.Services;
 
 // Üye profillerini yönetir; oluşturma veya güncellemede üye adını doğrular.
 // (EKLENDİ) DeleteMember: üyeyi kimliğiyle siler.
-public class MemberService(IStudioRepository repository)
+public class MemberService(IStudioRepository repository, IPlatformRepository platform)
 {
     // Repository'den gelen üye kayıtlarını, ekrana gereken alanları taşıyan DTO'lara çevirir.
     public IReadOnlyList<MemberDto> GetMembers() => repository.GetMembers().Select(ToDto).ToArray();
@@ -27,6 +27,7 @@ public class MemberService(IStudioRepository repository)
     {
         GetRequiredMember(id);
         repository.DeleteMember(id);
+        platform.DeleteMemberData(id);   // EKLENDİ: profil, bildirim, hedef ve notlar (Postgres'te ON DELETE CASCADE)
     }
 
     internal Member GetRequiredMember(int id) => repository.GetMember(id) ?? throw new KeyNotFoundException("Üye bulunamadı.");

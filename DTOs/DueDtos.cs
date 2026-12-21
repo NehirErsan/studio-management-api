@@ -10,7 +10,10 @@ public record DueListItemDto(
     decimal Amount,
     bool IsPaid,
     DateTimeOffset? PaidAt,
-    string Currency);
+    string Currency,
+    string Status = "pending",          // EKLENDİ: paid | pending | overdue (gecikti)
+    string? PaymentMethod = null,       // EKLENDİ: nakit | kart | havale
+    DateOnly? DueDate = null);          // EKLENDİ: son ödeme günü (Stüdyo ayarlarındaki gün)
 
 // {"memberId":1,"period":"2026-12","amount":1800,"isPaid":false}
 public class CreateDueRequest
@@ -27,6 +30,9 @@ public class CreateDueRequest
     public decimal? Amount { get; set; }
 
     public bool IsPaid { get; set; }
+
+    // (EKLENDİ) Ödendi olarak eklenirse ödeme yöntemi: nakit, kart veya havale.
+    public string? PaymentMethod { get; set; }
 }
 
 // {"isPaid":true}  → ödendi,  {"isPaid":false} → bekliyor
@@ -34,4 +40,7 @@ public class DueStatusRequest
 {
     [Required(ErrorMessage = "Ödeme durumu (isPaid) zorunludur.")]
     public bool? IsPaid { get; set; }
+
+    // (EKLENDİ) Ödendi yapılırken ödeme yöntemi: nakit, kart veya havale.
+    public string? PaymentMethod { get; set; }
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StudioManagement.DTOs;
 using StudioManagement.Services;
@@ -5,7 +6,9 @@ using StudioManagement.Services;
 namespace StudioManagement.Controllers;
 
 // Programı listeler; oturum ekleme, güncelleme, silme ve üye–oturum kayıtlarını servise iletir.
+// (EKLENDİ) Yalnızca yönetici: oturum yoksa 401, üye çağırırsa 403 (yetki sunucuda kontrol edilir).
 [ApiController]
+[Authorize(Roles = AuthService.AdminRole)]
 [Route("api/sessions")]
 public class SessionsController(SessionService service) : ControllerBase
 {
@@ -81,6 +84,31 @@ public class SessionsController(SessionService service) : ControllerBase
     public IActionResult RemoveMember(int id, int memberId)
     {
         service.RemoveMember(id, memberId);
+        return NoContent();
+    }
+
+    /// <summary>(EKLENDİ) Katılımı işaretler: true = katıldı, false = gelmedi, null = işaretlenmedi.</summary>
+    [HttpPatch("setAttendance/{id:int}/{memberId:int}")]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult<SessionMembersDto> SetAttendance(int id, int memberId, AttendanceRequest request) =>
+        Ok(service.SetAttendance(id, memberId, request));
+
+    /// <summary>(EKLENDİ) Oturumun bekleme listesi (sıra numarasıyla).</summary>
+    [HttpGet("getWaitlist/{id:int}")]
+    public ActionResult<IReadOnlyList<WaitlistItemDto>> GetWaitlist(int id) => Ok(service.GetWaitlist(id));
+
+    /// <summary>(EKLENDİ) Üyeyi dolu oturumun bekleme listesine ekler. Boş yer varsa 409 (doğrudan kayıt yapılmalı).</summary>
+    [HttpPost("addToWaitlist/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult<IReadOnlyList<WaitlistItemDto>> AddToWaitlist(int id, SessionMemberRequest request) =>
+        Ok(service.AddToWaitlist(id, request));
+
+    /// <summary>(EKLENDİ) Üyeyi bekleme listesinden çıkarır.</summary>
+    [HttpDelete("removeFromWaitlist/{id:int}/{memberId:int}")]
+    public IActionResult RemoveFromWaitlist(int id, int memberId)
+    {
+        service.RemoveFromWaitlist(id, memberId);
         return NoContent();
     }
 }
