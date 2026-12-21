@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StudioManagement.DTOs;
 using StudioManagement.Services;
@@ -6,7 +7,9 @@ namespace StudioManagement.Controllers;
 
 // Üye, ders kaydı ve aidat isteklerini ilgili servislere yönlendirir.
 // Controller iş kuralı içermez: isteği alır, servisi çağırır, HTTP yanıtını döndürür.
+// (EKLENDİ) Yalnızca yönetici: oturum yoksa 401, üye çağırırsa 403 (yetki sunucuda kontrol edilir).
 [ApiController]
+[Authorize(Roles = AuthService.AdminRole)]
 [Route("api/members")]
 public class MembersController(
     MemberService members,

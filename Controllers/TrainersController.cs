@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StudioManagement.DTOs;
 using StudioManagement.Services;
@@ -5,7 +6,9 @@ using StudioManagement.Services;
 namespace StudioManagement.Controllers;
 
 // Eğitmen listesi, eğitmen CRUD ve saatlik ücret isteklerini karşılar.
+// (EKLENDİ) Yalnızca yönetici: oturum yoksa 401, üye çağırırsa 403 (yetki sunucuda kontrol edilir).
 [ApiController]
+[Authorize(Roles = AuthService.AdminRole)]
 [Route("api/trainers")]
 public class TrainersController(TrainerService service) : ControllerBase
 {
