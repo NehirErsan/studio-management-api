@@ -80,7 +80,7 @@ public class RadarController(RadarService radar) : ControllerBase
     public ActionResult<SendResultDto> Send(ReminderRequest request) => Ok(radar.SendReminders(request));
 }
 
-/// <summary>Bildirimler: gönderilenler, yeni duyuru, otomatik hatırlatmalar, e-posta durumu.</summary>
+/// <summary>Bildirimler: gönderilenler, yeni duyuru ve otomatik hatırlatmalar (uygulama içi).</summary>
 [ApiController]
 [Route("api/notifications")]
 [Authorize(Roles = AuthService.AdminRole)]
@@ -95,9 +95,6 @@ public class NotificationsController(NotificationService notifications) : Contro
     /// <summary>Üyelik bitişi ve geciken aidat hatırlatmalarını hemen çalıştırır (aynı konu için ikinci kez gönderilmez).</summary>
     [HttpPost("runReminders")]
     public ActionResult<MessageDto> Run() => Ok(new MessageDto($"{notifications.RunAutomaticReminders()} yeni hatırlatma oluşturuldu."));
-
-    [HttpGet("getEmailStatus")]
-    public ActionResult<EmailStatusDto> EmailStatus() => Ok(notifications.GetEmailStatus());
 }
 
 /// <summary>Stüdyo ayarları.</summary>

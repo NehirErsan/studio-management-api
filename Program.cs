@@ -93,7 +93,6 @@ builder.Services.AddScoped<MembershipFeeService>();
 builder.Services.AddScoped<ReportService>();   // EKLENDİ: raporlar
 // (EKLENDİ) Denge Studio platformu: giriş, üye paneli, rezervasyon, bildirim, hafıza haritası, radar, ayarlar
 builder.Services.AddScoped<SettingsService>();
-builder.Services.AddSingleton<EmailSender>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<AuthService>();

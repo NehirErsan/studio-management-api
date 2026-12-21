@@ -11,7 +11,7 @@ public class SettingsService(IPlatformRepository platform)
         var values = platform.GetSettings();
         string Text(string key, string fallback = "") => values.TryGetValue(key, out var v) ? v : fallback;
         int Number(string key, int fallback) => int.TryParse(values.GetValueOrDefault(key), out var n) ? n : fallback;
-        return new SettingsDto(Text("studioName", "Denge Studio"), Text("phone"), Text("email"), Text("address"),
+        return new SettingsDto(Text("studioName", "Denge Studio"), Text("phone"), Text("address"),
             Number("dueDay", 10), Number("reminderDays", 7), Number("inactiveDays", 14), Number("cancelThreshold", 3),
             Number("cancelWindowHours", 2));
     }
@@ -24,7 +24,6 @@ public class SettingsService(IPlatformRepository platform)
         }
         var name = InputRules.Text(request.StudioName, "Stüdyo adı", 2, 80);
         var phone = InputRules.Phone(request.Phone) ?? "";
-        var email = InputRules.Email(request.Email) ?? "";
         var address = (request.Address ?? "").Trim();
         if (address.Length > 200) throw new System.ComponentModel.DataAnnotations.ValidationException("Adres en fazla 200 karakter olabilir.");
         Range(request.DueDay, 1, 28, "Son ödeme günü");
@@ -34,7 +33,7 @@ public class SettingsService(IPlatformRepository platform)
         Range(request.CancelWindowHours, 0, 72, "İptal süresi (saat)");
         platform.SaveSettings(new Dictionary<string, string>
         {
-            ["studioName"] = name, ["phone"] = phone, ["email"] = email, ["address"] = address,
+            ["studioName"] = name, ["phone"] = phone, ["address"] = address,
             ["dueDay"] = request.DueDay.ToString(), ["reminderDays"] = request.ReminderDays.ToString(),
             ["inactiveDays"] = request.InactiveDays.ToString(), ["cancelThreshold"] = request.CancelThreshold.ToString(),
             ["cancelWindowHours"] = request.CancelWindowHours.ToString()

@@ -21,7 +21,7 @@ public class MeService(
         var next = bookings.Where(b => b.Date.ToDateTime(b.Time) > now).OrderBy(b => b.Date).ThenBy(b => b.Time).FirstOrDefault();
         var map = journey.GetJourney(memberId);
         int? daysLeft = profile.MembershipEnd is { } end ? end.DayNumber - clock.Today.DayNumber : null;
-        return new MeSummaryDto(member.Name, settings.Get().StudioName, profile.IsActive, profile.MembershipEnd, daysLeft,
+        return new MeSummaryDto(member.Name, settings.Get().StudioName, profile.IsActive, profile.MembershipStart, profile.MembershipEnd, daysLeft,
             profile.LessonCredits, next is null ? null : names.Booking(next, "yaklasan"),
             bookings.Count(b => b.Date.ToDateTime(b.Time) > now), map.TotalAttended, platform.CountUnread(memberId),
             string.Join(" ", map.Highlights));

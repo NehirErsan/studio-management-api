@@ -38,18 +38,8 @@ public static class InputRules
     }
 
     // ---------------- (EKLENDİ) Denge Studio platform kuralları ----------------
-    private static readonly System.Text.RegularExpressions.Regex EmailPattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$");
     private static readonly System.Text.RegularExpressions.Regex PhonePattern = new(@"^[0-9 +()-]{7,20}$");
     private static readonly System.Text.RegularExpressions.Regex UsernamePattern = new(@"^[a-z0-9._-]{3,40}$");
-
-    // Boş e-posta "yok" demektir; doluysa biçimi doğrulanır.
-    public static string? Email(string? value)
-    {
-        var trimmed = value?.Trim();
-        if (string.IsNullOrEmpty(trimmed)) return null;
-        if (trimmed.Length > 120 || !EmailPattern.IsMatch(trimmed)) throw new ValidationException("Geçerli bir e-posta adresi girin; örnek: ad@ornek.com.");
-        return trimmed.ToLowerInvariant();
-    }
 
     public static string? Phone(string? value)
     {

@@ -9,7 +9,7 @@ namespace StudioManagement.Services;
 // Çerez (oturum) oluşturma controller'da yapılır; burada yalnızca kimlik ve iş kuralları doğrulanır.
 // Hatalı girişte "kullanıcı yok" ile "şifre yanlış" ayırt edilmez: saldırgan geçerli kullanıcı adlarını öğrenemez.
 public class AuthService(
-    IStudioRepository studio, IPlatformRepository platform, EmailSender email, StudioClock clock, ILogger<AuthService> logger)
+    IStudioRepository studio, IPlatformRepository platform, StudioClock clock, ILogger<AuthService> logger)
 {
     public const string AdminRole = "Admin";
     public const string MemberRole = "Member";
@@ -24,9 +24,8 @@ public class AuthService(
         if (platform.CountAdmins() > 0) throw new ConflictException("Yönetici hesabı zaten oluşturulmuş. Giriş ekranını kullanın.");
         var username = InputRules.Username(request.Username);
         var fullName = InputRules.Name(request.FullName, "Ad soyad");
-        var mail = InputRules.Email(request.Email);
         var password = InputRules.Password(request.Password, 8);
-        var admin = platform.AddAdmin(username, fullName, mail, Passwords.Hash(password));
+        var admin = platform.AddAdmin(username, fullName, null, Passwords.Hash(password));
         return new AuthUserDto(AdminRole, admin.Id, admin.FullName);
     }
 
@@ -59,7 +58,7 @@ public class AuthService(
     };
 
     // Şifremi unuttum: 6 haneli kod üretilir, yalnızca özeti saklanır, 15 dakika geçerlidir.
-    // Kod API konsoluna yazılır; SMTP ayarlıysa yöneticinin e-postasına da gönderilir.
+    // Kod, API'nin çalıştığı terminal penceresine (sunucu konsolu) yazılır; yalnızca sunucuya erişen kişi görür.
     public MessageDto ForgotPassword(ForgotPasswordRequest request)
     {
         var admin = string.IsNullOrWhiteSpace(request.Username) ? null : platform.FindAdmin(request.Username);
@@ -68,9 +67,8 @@ public class AuthService(
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
             platform.SetAdminResetCode(admin.Id, Passwords.Hash(code), clock.UtcNow.AddMinutes(ResetMinutes), 0);
             logger.LogWarning("[ŞİFRE SIFIRLAMA] Kullanıcı: {User} · Kod: {Code} · {Minutes} dakika geçerli.", admin.Username, code, ResetMinutes);
-            email.Send(admin.Email, "Şifre sıfırlama kodu", $"Şifre sıfırlama kodunuz: {code}\nKod {ResetMinutes} dakika geçerlidir. Bu isteği siz yapmadıysanız dikkate almayın.");
         }
-        return new MessageDto("Hesap bulunduysa 6 haneli sıfırlama kodu oluşturuldu. Kod e-posta adresinize (ayarlıysa) ve sunucu konsoluna yazılır; 15 dakika geçerlidir.");
+        return new MessageDto("Hesap bulunduysa 6 haneli sıfırlama kodu oluşturuldu ve API'nin çalıştığı terminal penceresine yazıldı. Kod 15 dakika geçerlidir.");
     }
 
     public MessageDto ResetPassword(ResetPasswordRequest request)
