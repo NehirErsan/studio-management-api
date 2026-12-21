@@ -12,7 +12,8 @@ namespace StudioManagement.Controllers;
 // (EKLENDİ) Giriş / çıkış. Başarılı girişte sunucu, imzalı ve şifreli bir oturum çerezi (denge_auth) yazar:
 // HttpOnly (JavaScript okuyamaz), SameSite=Strict (başka siteden gönderilemez). Rol bilgisi çerezin içindedir
 // ve her istekte sunucu tarafında doğrulanır; tarayıcıdaki adres değiştirilerek yetki kazanılamaz.
-// Giriş uçları dakikada 10 istekle sınırlıdır (kaba kuvvet denemelerine karşı, 429).
+// Şifre denenen uçlar (giriş, kurulum, şifre sıfırlama) dakikada 10 istekle sınırlıdır (kaba kuvvet denemelerine karşı, 429).
+// Oturum kontrolü (me), kurulum durumu ve çıkış bu sınırın dışındadır; yoksa birkaç sayfa yenilemesi girişi kilitler.
 [ApiController]
 [Route("api/auth")]
 [EnableRateLimiting("auth")]
@@ -20,6 +21,7 @@ public class AuthController(AuthService auth, SettingsService settings) : Contro
 {
     /// <summary>İlk yönetici hesabı oluşturulmuş mu? (needsSetup=true ise kurulum ekranı gösterilir.)</summary>
     [HttpGet("getSetupStatus")]
+    [DisableRateLimiting] // her sayfa açılışında çağrılır; şifre denemesi değildir
     [AllowAnonymous]
     public ActionResult<SetupStatusDto> GetSetupStatus() => Ok(auth.GetSetupStatus(settings.Get().StudioName));
 
@@ -55,6 +57,7 @@ public class AuthController(AuthService auth, SettingsService settings) : Contro
 
     /// <summary>Oturumu kapatır (çerez silinir).</summary>
     [HttpPost("logout")]
+    [DisableRateLimiting] // şifre denemesi değildir
     [AllowAnonymous]
     public async Task<IActionResult> Logout()
     {
@@ -64,6 +67,7 @@ public class AuthController(AuthService auth, SettingsService settings) : Contro
 
     /// <summary>Açık oturumun sahibi. Oturum yoksa 401; arayüz bu yanıtla kullanıcıyı doğru panele yönlendirir.</summary>
     [HttpGet("me")]
+    [DisableRateLimiting] // her sayfa açılışında çağrılır; şifre denemesi değildir
     [Authorize]
     public ActionResult<AuthUserDto> Me() => Ok(new AuthUserDto(
         User.FindFirstValue(ClaimTypes.Role)!, int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!), User.Identity!.Name!));
