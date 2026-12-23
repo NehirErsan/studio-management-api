@@ -107,13 +107,15 @@ Swagger'da her endpoint'in altında Türkçe açıklaması ve dönebileceği dur
 ```sh
 dotnet restore --locked-mode
 dotnet build --no-restore
-dotnet run --no-build --launch-profile http          # Memory modu (veri bellekte)
+dotnet run --no-build --launch-profile http
 ```
 API: http://localhost:5050 · Swagger: http://localhost:5050/swagger
 
+**Veri kaynağı otomatik seçilir (`Storage:Provider = Auto`):** Bilgisayarda kayıtlı bir Supabase bağlantısı (user-secrets) varsa API **Supabase PostgreSQL**'e bağlanır; yoksa örnek verili **bellek (Memory)** modunda açılır. Seçilen kaynak, API başlarken terminalde `[VERİ KAYNAĞI] Postgres` veya `[VERİ KAYNAĞI] Memory` satırıyla yazılır. İstenirse `Storage__Provider=Memory` veya `Storage__Provider=Postgres` ile elle de seçilebilir.
+
 ### Supabase (kalıcı veri) bağlantısı
 
-Bu teslimde API, Supabase projesindeki `studio` şemasına bağlıdır (8 tablo: `rooms`, `trainers`, `lesson_types`, `sessions`, `members`, `enrollments`, `membership_dues`, `session_bookings`).
+Bu teslimde API, Supabase projesindeki `studio` şemasına bağlıdır (16 tablo; liste ve ilişkiler aşağıda **Veritabanı** başlığında).
 
 **1. Tabloları kurun** — Supabase → **SQL Editor** → yeni sorgu:
 - Boş proje: `database/00_tek_seferde_kurulum.sql` dosyasının tamamını yapıştırıp **Run** (01 + 02 + 03 + 04 birleşimi).
@@ -131,10 +133,38 @@ ALTER ROLE studio_backend PASSWORD '<güçlü-parola>';
 Elle kurmak isterseniz (Windows dahil):
 ```sh
 dotnet user-secrets set "ConnectionStrings:StudioDatabase" "Host=<pooler-host>;Port=5432;Database=postgres;Username=studio_backend.<project-ref>;Password=<parola>;SSL Mode=Require;Timeout=15"
-Storage__Provider=Postgres dotnet run --launch-profile http          # Mac
-$env:Storage__Provider="Postgres"; dotnet run --launch-profile http   # Windows PowerShell
+dotnet run --launch-profile http          # bağlantı kayıtlı olduğu için Postgres seçilir
 ```
-Sonraki açılışlarda yalnızca `scripts/api-postgres.command` yeterlidir. Bağlantı veya şema eksikse API anlaşılır hata ile durur; sessizce Memory'ye dönmez.
+Sonraki açılışlarda `dotnet run` veya `scripts/api-yeniden-baslat.command` yeterlidir (betik çalışan API'yi kapatıp yeniden açar). Bağlantı veya şema eksikse API anlaşılır hata ile durur; sessizce Memory'ye dönmez.
+
+### Veritabanı: tablolar ve ilişkiler
+
+Tüm tablolar `studio` şemasındadır. Okları "yabancı anahtar (FOREIGN KEY) ile bağlı" diye okuyun.
+
+| Tablo | Ne tutar? | Birincil anahtar | Bağlı olduğu tablo | Dosya |
+|---|---|---|---|---|
+| `rooms` | Salonlar | `id` | — | 01 |
+| `trainers` | Eğitmenler ve saatlik ücret | `id` | — | 01 |
+| `lesson_types` | Ders türleri | `id` | — | 01 |
+| `sessions` | Ders oturumları (tarih, saat, kapasite) | `id` | → `rooms`, `trainers`, `lesson_types` | 01 + 03 |
+| `members` | Üyeler | `id` | — | 01 |
+| `enrollments` | Üyenin kayıtlı olduğu ders türleri | `(member_id, lesson_type_id)` | → `members`, `lesson_types` | 01 |
+| `membership_dues` | Aidatlar (ödendi/bekliyor, ödeme tarihi, yöntemi) | `(member_id, period)` | → `members` | 01 + 03 + 04 |
+| `session_bookings` | Üye–oturum kayıtları (katılım) | `(session_id, member_id)` | → `sessions`, `members` | 03 + 04 |
+| `admin_users` | Yönetici hesapları (şifre özeti) | `id` | — | 04 |
+| `member_profiles` | Üye iletişim, üyelik süresi, ders hakkı, giriş şifresi özeti | `member_id` | → `members` (CASCADE) | 04 |
+| `booking_cancellations` | İptal geçmişi | `id` | → `sessions`, `members` (CASCADE) | 04 |
+| `session_waitlist` | Bekleme listesi | `(session_id, member_id)` | → `sessions`, `members` (CASCADE) | 04 |
+| `notifications` | Uygulama içi bildirimler | `id` | → `members` (CASCADE) | 04 |
+| `member_goals` | Üye hedefleri (Hafıza Haritası) | `id` | → `members` (CASCADE) | 04 |
+| `trainer_notes` | Eğitmen notları | `id` | → `members` (CASCADE), `trainers` (SET NULL) | 04 |
+| `settings` | Stüdyo ayarları (anahtar–değer) | `key` | — | 04 |
+
+**Veri bütünlüğü:**
+- Bağlı oturumu olan salon, eğitmen veya ders türü veritabanında da silinemez (`sessions` yabancı anahtarları). Servis bunu önce 409 ile bildirir; veritabanı son güvencedir.
+- Bileşik birincil anahtarlar mükerrer kaydı engeller: aynı üye aynı oturuma iki kez, aynı döneme iki aidatla kaydedilemez.
+- `CHECK` kısıtları: ad 2–100 karakter, tutar 0–1.000.000 ve en fazla 2 ondalık, dönem `yyyy-MM`, kapasite 1–100, `is_paid = (paid_at IS NOT NULL)`.
+- Üye silinince çekirdek tablolardaki kayıtları repository'de tek transaction ile, Denge Studio tablolarındaki kayıtları `ON DELETE CASCADE` ile temizlenir.
 
 > Supabase'in *publishable / anon* anahtarı bu projede **kullanılmaz**: React veritabanına doğrudan bağlanmaz ve `studio` şeması Data API'ye açılmaz. Backend, en az yetkili `studio_backend` rolüyle doğrudan PostgreSQL'e bağlanır (RLS açık, `anon`/`authenticated` erişimi kapalı).
 
@@ -225,9 +255,23 @@ scripts/       smoke-test.mjs★ ve hazır PowerShell doğrulama betikleri
 ```
 
 ## 8. Git akışı
-- `main`: hocanın gönderdiği başlangıç sürümü (ilk commit).
+- `main`: doğrulanmış sürüm; ilk commit hocanın gönderdiği başlangıç sürümüdür.
 - `developer`: tüm geliştirmeler, her özellik ayrı ve açıklamalı commit (`feat(members)`, `feat(catalog)`, `feat(sessions)`, `feat(dues)`, `feat(reports)`, `feat(db)` …).
 - Doğrulama sonrası `developer → main` Pull Request.
 
 ## 9. Başlangıç reposu
 Hocanın gönderdiği **Studio Management API** başlangıç projesi (controller tabanlı .NET 10 Web API, Memory/Postgres repository, Swagger). Bu depodaki ilk commit o sürümdür; sonraki tüm commit'ler kendi katkılarımdır.
+
+## 10. Değerlendirme kriterleri ve projedeki karşılıkları (BPR219 Yazılım Mimarisi)
+
+| Kriter | Puan | Projede nerede? |
+|---|---|---|
+| Frontend ve backend'in birbirinden bağımsız, düzenli yapısı | 10 | İki ayrı repo. React yalnızca HTTP ile bu API'ye bağlanır (`http://localhost:5050`); veritabanına doğrudan bağlanmaz. API kendi başına Swagger ile kullanılabilir. |
+| Controller, Service, Repository katmanları; yeni servislerin mimariye uygun eklenmesi | 20 | 1. bölüm (mimari ve örnek akışlar). Kurallar `Services/` içinde (ör. `RoomService.DeleteRoom`, `BookingService.Reserve`), veritabanı işlemleri `Repositories/` içinde, Controller'lar yalnızca çağırır. Yeni özellikler mevcut servislere metot olarak eklendi (ör. `MemberService.DeleteMember`); yeni alanlar için `IPlatformRepository` aynı desenle (Postgres + Memory) yazıldı. |
+| Supabase bağlantısı, ilişkili tablolar, kalıcı veri | 15 | 5. bölüm: kurulum, **Veritabanı: tablolar ve ilişkiler**, kalıcılığı gösterme. 16 tablo, yabancı anahtarlar, bileşik anahtarlar, CHECK kısıtları, RLS. |
+| API endpoint'leri, CRUD, validation, HTTP durum kodları | 10 | 3. ve 6.2 bölüm (endpoint listesi). Çift doğrulama (DTO + `InputRules`), `ApiExceptionFilter`: 400 / 401 / 403 / 404 / 409 / 429 / 503; başarıda 200 / 201 / 204. |
+| Anlamlı commit geçmişi | 4 | `developer` dalı: `feat(members)`, `feat(catalog)`, `feat(sessions)`, `feat(dues)`, `feat(reports)`, `feat(db)`, `feat(auth)`, `feat(booking)`, `fix(auth)` … |
+| Branch ve pull request kullanımı | 3 | `developer` → `main` Pull Request'leri; GitHub → Pull requests → Closed sekmesinde görülebilir. |
+| README'de mimari, API ve veritabanı | 3 | 1. bölüm mimari, 3. ve 6. bölüm API, 5. bölüm veritabanı. |
+
+**Sunumda gösterilecek akış (Controller → Service → Repository → veritabanı):** Swagger'da `DELETE /api/rooms/deleteRoom/{id}` → `RoomsController.Delete` → `RoomService.DeleteRoom` (bağlı oturum sayısı > 0 ise 409) → `IStudioRepository.CountSessionsByRoom` / `DeleteRoom` → Supabase `studio.rooms`. Oturumlar `PUT moveRoomSessions/{id}` ile taşındıktan sonra aynı istek 204 döner ve kayıt Supabase'de silinmiş görünür.

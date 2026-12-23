@@ -16,9 +16,17 @@ var publicDemo = !builder.Environment.IsDevelopment()
     || builder.Configuration.GetValue<bool>("Demo:Public")
     || Environment.GetEnvironmentVariable("RENDER") == "true"
     || Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") == "true";
-var provider = builder.Configuration["Storage:Provider"] ?? "Memory";
+// (DEĞİŞTİ) Storage:Provider = Auto (varsayılan): bilgisayarda kayıtlı bir Supabase bağlantısı
+// (user-secrets → ConnectionStrings:StudioDatabase) varsa Postgres, yoksa Memory seçilir.
+// Böylece API hangi yolla başlatılırsa başlatılsın (dotnet run, VS Code, betik) yanlışlıkla
+// boş bellek veritabanıyla açılmaz. Memory veya Postgres açıkça yazılırsa o kullanılır.
+var configuredProvider = builder.Configuration["Storage:Provider"];
+var hasConnection = !string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("StudioDatabase"));
+var provider = configuredProvider is null or "" or "Auto"
+    ? (hasConnection && !publicDemo ? "Postgres" : "Memory")
+    : configuredProvider;
 if (provider is not ("Memory" or "Postgres"))
-    throw new InvalidOperationException("Storage:Provider yalnızca Memory veya Postgres olabilir.");
+    throw new InvalidOperationException("Storage:Provider yalnızca Auto, Memory veya Postgres olabilir.");
 if (publicDemo && provider != "Memory")
     throw new InvalidOperationException("Public demo yalnızca sentetik Memory verisiyle çalışır. Storage__Provider=Memory kullanın.");
 
@@ -146,6 +154,9 @@ builder.Services.AddCors(options => options.AddPolicy("React", policy =>
     policy.WithOrigins(origins).WithMethods("GET", "POST", "PUT", "PATCH", "DELETE").WithHeaders("Content-Type").AllowCredentials()));
 
 var app = builder.Build();
+// (EKLENDİ) Başlarken hangi veri kaynağının kullanıldığı terminalde açıkça yazılır.
+app.Logger.LogWarning("[VERİ KAYNAĞI] {Provider}{Note}", provider,
+    provider == "Postgres" ? " — Supabase PostgreSQL (kalıcı)" : " — bellek (API kapanınca veriler silinir)");
 if (provider == "Postgres")
 {
     try
